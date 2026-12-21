@@ -1,6 +1,10 @@
-# 🔐 keepass-mcp
+<img src="docs/icon.svg" alt="keepass-mcp app icon" width="96" height="96" align="right" />
+
+# keepass-mcp
 
 A self-contained [Model Context Protocol (MCP)](https://modelcontextprotocol.io) server and Fluent 2 human Web UI in Go for KeePass `.kdbx` vaults — modeled directly after the [`rcarmo/umcp`](https://github.com/rcarmo/umcp) core and unlocked by the MCP `Authorization: Bearer <token>` header.
+
+<br clear="right" />
 
 ![keepass-mcp Fluent 2 Web UI with Typeahead Find, live TOTP, and QR code enrollment](docs/screenshot.png)
 

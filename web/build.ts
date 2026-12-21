@@ -26,5 +26,6 @@ if (!result.success) {
 
 await copyFile(join(rootDir, "src", "index.html"), join(outDir, "index.html"));
 await copyFile(join(rootDir, "src", "styles", "fluent.css"), join(outDir, "fluent.css"));
+await copyFile(join(rootDir, "src", "favicon.svg"), join(outDir, "favicon.svg"));
 
 console.log(`Built Preact Web UI bundle into ${outDir}`);

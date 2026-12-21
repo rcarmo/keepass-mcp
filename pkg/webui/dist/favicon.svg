@@ -1,0 +1,168 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    
+    <filter id="lockShadow" x="-18%" y="-14%" width="136%" height="140%">
+      <feDropShadow dx="0" dy="14" stdDeviation="12" flood-color="#030712" flood-opacity="0.54" />
+      <feDropShadow dx="0" dy="4" stdDeviation="3.5" flood-color="#030712" flood-opacity="0.34" />
+    </filter>
+
+    <clipPath id="bodyClip">
+      <rect x="132" y="228" width="248" height="184" rx="40" />
+    </clipPath>
+
+    <!-- Fluent Midnight-Sapphire Squircle -->
+    <linearGradient id="tileBg" x1="0.18" y1="0.04" x2="0.82" y2="0.96">
+      <stop offset="0%" stop-color="#21467d" />
+      <stop offset="48%" stop-color="#12274a" />
+      <stop offset="100%" stop-color="#0a152b" />
+    </linearGradient>
+
+    <radialGradient id="tileCrown" cx="0.32" cy="0.12" r="0.68">
+      <stop offset="0%" stop-color="#60a5fa" stop-opacity="0.28" />
+      <stop offset="60%" stop-color="#3b82f6" stop-opacity="0.05" />
+      <stop offset="100%" stop-color="#1e3a8a" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Specular rim with subtle sapphire bottom catchlight so dark-mode edges stay crisp -->
+    <linearGradient id="tileRim" x1="0.16" y1="0.02" x2="0.84" y2="0.98">
+      <stop offset="0%" stop-color="#84c5fa" stop-opacity="0.82" />
+      <stop offset="32%" stop-color="#60a5fa" stop-opacity="0.26" />
+      <stop offset="72%" stop-color="#1e3a8a" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#2e5288" stop-opacity="0.58" />
+    </linearGradient>
+
+    <!-- Tubular Brushed-Steel Shackle -->
+    <linearGradient id="shackleBase" x1="0.12" y1="0.05" x2="0.88" y2="0.95">
+      <stop offset="0%" stop-color="#94a3b8" />
+      <stop offset="50%" stop-color="#64748b" />
+      <stop offset="100%" stop-color="#334155" />
+    </linearGradient>
+
+    <linearGradient id="shackleSatin" x1="0.15" y1="0.04" x2="0.85" y2="0.95">
+      <stop offset="0%" stop-color="#f8fafc" />
+      <stop offset="34%" stop-color="#e2e8f0" />
+      <stop offset="72%" stop-color="#94a3b8" />
+      <stop offset="100%" stop-color="#64748b" />
+    </linearGradient>
+
+    <linearGradient id="shackleSpec" x1="0.2" y1="0" x2="0.75" y2="0.9">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.98" />
+      <stop offset="48%" stop-color="#f8fafc" stop-opacity="0.65" />
+      <stop offset="100%" stop-color="#cbd5e1" stop-opacity="0" />
+    </linearGradient>
+
+    <!-- Sculpted Satin Pearl-Titanium Padlock Body -->
+    <linearGradient id="lockBody" x1="0.22" y1="0.02" x2="0.78" y2="1">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="26%" stop-color="#f4f7fb" />
+      <stop offset="74%" stop-color="#dfe6f0" />
+      <stop offset="100%" stop-color="#c2ccd9" />
+    </linearGradient>
+
+    <radialGradient id="lockHighlight" cx="0.28" cy="0.14" r="0.7">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.92" />
+      <stop offset="55%" stop-color="#ffffff" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+    </radialGradient>
+
+    <linearGradient id="lockEdge" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.98" />
+      <stop offset="45%" stop-color="#ffffff" stop-opacity="0.35" />
+      <stop offset="82%" stop-color="#94a3b8" stop-opacity="0.45" />
+      <stop offset="100%" stop-color="#94a3b8" stop-opacity="0.85" />
+    </linearGradient>
+
+    <!-- Recessed Emerald-Teal MCP Inlay -->
+    <linearGradient id="mcpRim" x1="0.2" y1="0.05" x2="0.8" y2="0.95">
+      <stop offset="0%" stop-color="#047857" />
+      <stop offset="100%" stop-color="#0d9488" />
+    </linearGradient>
+
+    <linearGradient id="mcpFill" x1="0.15" y1="0.1" x2="0.88" y2="0.9">
+      <stop offset="0%" stop-color="#19eab3" />
+      <stop offset="52%" stop-color="#08c792" />
+      <stop offset="100%" stop-color="#059669" />
+    </linearGradient>
+
+    <radialGradient id="nodeSpec" cx="0.35" cy="0.3" r="0.65">
+      <stop offset="0%" stop-color="#6ee7b7" stop-opacity="0.9" />
+      <stop offset="55%" stop-color="#10b981" stop-opacity="0.2" />
+      <stop offset="100%" stop-color="#047857" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+
+  <!-- 1. App Icon Squircle -->
+  <rect width="512" height="512" rx="112" fill="url(#tileBg)" />
+  <rect width="512" height="512" rx="112" fill="url(#tileCrown)" />
+
+  <!-- 2. Dimensional Vault Padlock + Milled MCP Inlay -->
+  <g transform="translate(256 264) scale(1.22) translate(-256 -264)" filter="url(#lockShadow)">
+    <!-- Cylindrical Brushed-Steel Shackle -->
+    <path d="M 188 242 V 184 A 68 68 0 0 1 324 184 V 242"
+          fill="none" stroke="url(#shackleBase)" stroke-width="36" stroke-linecap="butt" />
+    <path d="M 188 242 V 184 A 68 68 0 0 1 324 184 V 242"
+          fill="none" stroke="url(#shackleSatin)" stroke-width="31" stroke-linecap="butt" />
+    <path d="M 185.5 236 V 182 A 68 68 0 0 1 321.5 182 V 230"
+          fill="none" stroke="url(#shackleSpec)" stroke-width="9" stroke-linecap="round" />
+
+    <!-- Subtle dark contact band right on the shackle legs at the body join (clipped to shackle width) -->
+    <rect x="170" y="224" width="36" height="6" fill="#0f172a" fill-opacity="0.28" />
+    <rect x="306" y="224" width="36" height="6" fill="#0f172a" fill-opacity="0.34" />
+
+    <!-- Pillowed Padlock Body -->
+    <rect x="132" y="228" width="248" height="184" rx="40" fill="url(#lockBody)" />
+    <rect x="132" y="228" width="248" height="184" rx="40" fill="url(#lockHighlight)" />
+
+    <!-- Clipped shoulder details so nothing overhangs the top bevel -->
+    <g clip-path="url(#bodyClip)">
+      <ellipse cx="188" cy="228" rx="20" ry="5" fill="#475569" fill-opacity="0.32" />
+      <ellipse cx="324" cy="228" rx="20" ry="5" fill="#475569" fill-opacity="0.38" />
+      <path d="M 146 400 Q 256 410 366 400" fill="none" stroke="#94a3b8" stroke-opacity="0.36" stroke-width="6" stroke-linecap="round" />
+    </g>
+
+    <!-- Crisp 3D top specular + bottom bevel stroke -->
+    <rect x="133.75" y="229.75" width="244.5" height="180.5" rx="38.25" fill="none" stroke="url(#lockEdge)" stroke-width="3.5" />
+
+    <!-- Precision milled horizontal shoulder seam -->
+    <line x1="158" y1="254" x2="354" y2="254" stroke="#94a3b8" stroke-opacity="0.24" stroke-width="1.5" stroke-linecap="round" />
+    <line x1="158" y1="255.5" x2="354" y2="255.5" stroke="#ffffff" stroke-opacity="0.75" stroke-width="1.5" stroke-linecap="round" />
+
+    <!-- Milled MCP 3-Node Inlay -->
+    <g stroke="#ffffff" fill="#ffffff" opacity="0.88" transform="translate(0 2.2)">
+      
+      <path d="M 205 320 H 242 C 266 320, 275 285, 303 285"
+            fill="none" stroke-width="16" stroke-linecap="round" />
+      <path d="M 205 320 H 242 C 266 320, 275 355, 303 355"
+            fill="none" stroke-width="16" stroke-linecap="round" />
+      <circle cx="205" cy="320" r="22" stroke="none" />
+      <circle cx="303" cy="285" r="19" stroke="none" />
+      <circle cx="303" cy="355" r="19" stroke="none" />
+    </g>
+
+    <g stroke="url(#mcpRim)" fill="url(#mcpRim)" transform="translate(0 -1.2)">
+      
+      <path d="M 205 320 H 242 C 266 320, 275 285, 303 285"
+            fill="none" stroke-width="19" stroke-linecap="round" />
+      <path d="M 205 320 H 242 C 266 320, 275 355, 303 355"
+            fill="none" stroke-width="19" stroke-linecap="round" />
+      <circle cx="205" cy="320" r="22.5" stroke="none" />
+      <circle cx="303" cy="285" r="19.5" stroke="none" />
+      <circle cx="303" cy="355" r="19.5" stroke="none" />
+    </g>
+
+    <g stroke="url(#mcpFill)" fill="url(#mcpFill)">
+      
+      <path d="M 205 320 H 242 C 266 320, 275 285, 303 285"
+            fill="none" stroke-width="16" stroke-linecap="round" />
+      <path d="M 205 320 H 242 C 266 320, 275 355, 303 355"
+            fill="none" stroke-width="16" stroke-linecap="round" />
+      <circle cx="205" cy="320" r="19.5" stroke="none" />
+      <circle cx="303" cy="285" r="16.5" stroke="none" />
+      <circle cx="303" cy="355" r="16.5" stroke="none" />
+    </g>
+
+    <circle cx="205" cy="320" r="17" fill="url(#nodeSpec)" />
+    <circle cx="303" cy="285" r="14.5" fill="url(#nodeSpec)" />
+    <circle cx="303" cy="355" r="14.5" fill="url(#nodeSpec)" />
+  </g>
+</svg>

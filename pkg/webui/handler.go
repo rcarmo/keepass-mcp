@@ -134,6 +134,10 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.serveEmbeddedAsset(w, r, assetName)
 		return
 
+	case (p == "/favicon.svg" || p == "/favicon.ico") && (r.Method == http.MethodGet || r.Method == http.MethodHead):
+		h.serveEmbeddedAsset(w, r, "favicon.svg")
+		return
+
 	case (p == "/" || p == "/login") && (r.Method == http.MethodGet || r.Method == http.MethodHead):
 		h.serveIndexHTML(w, r)
 		return
@@ -179,6 +183,8 @@ func (h *Handler) serveEmbeddedAsset(w http.ResponseWriter, _ *http.Request, nam
 		w.Header().Set("Content-Type", "text/css; charset=utf-8")
 	case strings.HasSuffix(name, ".svg"):
 		w.Header().Set("Content-Type", "image/svg+xml")
+	case strings.HasSuffix(name, ".png"):
+		w.Header().Set("Content-Type", "image/png")
 	default:
 		w.Header().Set("Content-Type", "application/octet-stream")
 	}

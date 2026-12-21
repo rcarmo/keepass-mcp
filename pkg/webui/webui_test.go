@@ -54,8 +54,8 @@ func TestEmbeddedAssetsLoginEditSaveAndOtpQrAPI(t *testing.T) {
 	jar, _ := cookiejar.New(nil)
 	client := &http.Client{Jar: jar}
 
-	// 1. Embedded /login, /, /assets/app.js, and /assets/fluent.css all serve from Go binary
-	for _, path := range []string{"/login", "/", "/assets/app.js", "/assets/fluent.css"} {
+	// 1. Embedded /login, /, /assets/app.js, /assets/fluent.css, and favicon all serve from Go binary
+	for _, path := range []string{"/login", "/", "/assets/app.js", "/assets/fluent.css", "/assets/favicon.svg", "/favicon.ico"} {
 		resp, err := client.Get(ts.URL + path)
 		if err != nil {
 			t.Fatalf("GET %s failed: %v", path, err)
@@ -64,6 +64,9 @@ func TestEmbeddedAssetsLoginEditSaveAndOtpQrAPI(t *testing.T) {
 		_ = resp.Body.Close()
 		if resp.StatusCode != http.StatusOK || len(body) < 100 {
 			t.Fatalf("GET %s expected 200 non-empty, got status=%d len=%d", path, resp.StatusCode, len(body))
+		}
+		if path == "/login" && !strings.Contains(string(body), `/assets/favicon.svg`) {
+			t.Fatal("index.html missing favicon link")
 		}
 		if path == "/assets/fluent.css" && !strings.Contains(string(body), "prefers-color-scheme: dark") {
 			t.Fatal("fluent.css missing automatic dark mode styles")
