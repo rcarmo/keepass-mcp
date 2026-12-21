@@ -6,6 +6,10 @@ A self-contained [Model Context Protocol (MCP)](https://modelcontextprotocol.io)
 
 ---
 
+## Why
+
+I wanted a shared keyvault for my agents that used a more or less standard desktop keychain format and that I could import/export existing passwords to directly, making it trivial to manage without weird APIs or interfaces.
+
 ## ✨ Features
 
 - **Go `umcp` Core (`pkg/umcp`)**:
