@@ -129,9 +129,9 @@ See [`deploy/Caddyfile`](deploy/Caddyfile) and [`deploy/keepass-mcp.service`](de
 | Category | Tools |
 |---|---|
 | **Planning & Discovery** | `keepass_help`, `keepass_vault_info`, `keepass_list_groups`, `keepass_list_tags`, `keepass_search`, `keepass_audit` |
-| **Minimal-Exposure Reads** | `keepass_get_entry`, `keepass_get_secret`, `keepass_get_otp`, `keepass_inspect_key`, `keepass_list_attachments`, `keepass_get_attachment` |
+| **Minimal-Exposure Reads** | `keepass_get_entry`, `keepass_get_secret`, `keepass_get_otp`, `keepass_inspect_key`, `keepass_list_attachments`, `keepass_get_attachment`, `keepass_download_attachment` *(MCP `2026-07-28` files)* |
 | **CSPRNG Generation** | `keepass_generate_secret` (`password`, `passphrase`, `token`, `base64url`, `hex`) |
-| **Mutations** | `keepass_upsert_entry`, `keepass_rotate_secret`, `keepass_configure_otp`, `keepass_store_key`, `keepass_annotate_entry`, `keepass_put_attachment`, `keepass_move_entry`, `keepass_manage_group` |
+| **Mutations** | `keepass_upsert_entry`, `keepass_rotate_secret`, `keepass_configure_otp`, `keepass_store_key`, `keepass_annotate_entry`, `keepass_put_attachment`, `keepass_upload_attachment` *(MCP `2026-07-28` files)*, `keepass_move_entry`, `keepass_manage_group` |
 | **Destructive** | `keepass_delete_entry` (Recycle Bin default), `keepass_delete_attachment` |
 
 ### Prompts (`prompts/list`, `prompts/get`)

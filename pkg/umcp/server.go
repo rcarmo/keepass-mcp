@@ -136,9 +136,16 @@ type Server struct {
 	AuthenticateFunc             func(ctx context.Context, method, path string, headers map[string]string, peer string) (*Principal, context.Context, error)
 	AuthorizeFunc                func(ctx context.Context, principal *Principal, rpcMethod string, toolName string) (bool, error)
 	HTTPRouteFunc                func(ctx context.Context, method, path string, headers map[string]string, body []byte, peer string) (*HTTPResponse, error)
+	HTTPBodyRoute                *HTTPBodyRoute
 	FallbackHTTPHandler          http.Handler
 	WWWAuthenticateChallengeFunc func() string
 	ForbiddenChallengeFunc       func(principal *Principal) string
+
+	// MCP 2026-07-28 & extension hooks (e.g. io.modelcontextprotocol/files).
+	EnableModern2026         bool
+	ServerDiscoverFunc       func(ctx context.Context) map[string]any
+	ToolVisibilityFunc       func(ctx context.Context, toolName string, params map[string]any) bool
+	ToolsCallInterceptorFunc func(ctx context.Context, params map[string]any) (result map[string]any, rpcErr *RPCError, handled bool)
 
 	// Tunables matching umcp defaults.
 	DefaultListPageSize    int
@@ -253,6 +260,32 @@ func RegisterTool[In any, Out any](
 			}
 			return handler(ctx, decoded)
 		},
+	}
+	for _, opt := range opts {
+		opt(rt)
+	}
+	s.mu.Lock()
+	s.tools[name] = rt
+	s.mu.Unlock()
+}
+
+// RegisterRawTool registers a tool with an explicit JSON Schema (e.g. x-mcp-file extension schemas).
+func (s *Server) RegisterRawTool(
+	name string,
+	description string,
+	inputSchema map[string]any,
+	handler func(ctx context.Context, rawArgs map[string]any) (any, error),
+	opts ...ToolOption,
+) {
+	if inputSchema == nil {
+		inputSchema = EmptyObjectSchema()
+	}
+	rt := &registeredTool{
+		name:        name,
+		description: description,
+		inputSchema: inputSchema,
+		annotations: InferToolAnnotations(name),
+		invoke:      handler,
 	}
 	for _, opt := range opts {
 		opt(rt)
@@ -888,6 +921,21 @@ func (s *Server) ProcessRequest(ctx context.Context, inputData []byte, baseRC Re
 	switch method {
 	case "initialize":
 		resp = s.handleInitialize(reqCtx, requestID, params)
+	case "server/discover":
+		if !s.EnableModern2026 || GetRequestContext(reqCtx).ProtocolVersion != StatelessProtocolVersion {
+			resp = createErrorResponse(requestID, ErrCodeMethodNotFound, "Method not found: server/discover", nil)
+		} else if s.ServerDiscoverFunc != nil {
+			resp = createSuccessResponse(requestID, s.ServerDiscoverFunc(reqCtx))
+		} else {
+			resp = createSuccessResponse(requestID, map[string]any{
+				"resultType":        "complete",
+				"ttlMs":             0,
+				"cacheScope":        "private",
+				"instructions":      s.getInstructions(reqCtx),
+				"supportedVersions": append([]string{StatelessProtocolVersion}, SupportedProtocolVersions...),
+				"capabilities":      map[string]any{"tools": map[string]any{}},
+			})
+		}
 	case "ping":
 		if !hasID {
 			return nil
@@ -954,14 +1002,40 @@ func (s *Server) handleInitialize(ctx context.Context, requestID any, params map
 }
 
 func (s *Server) handleToolsList(ctx context.Context, requestID any, params map[string]any) map[string]any {
-	res, err := s.pageList(ctx, "tools", s.DiscoverTools(), "tools", "name", params)
+	tools := s.DiscoverTools()
+	if s.ToolVisibilityFunc != nil {
+		filtered := make([]map[string]any, 0, len(tools))
+		for _, t := range tools {
+			tName, _ := t["name"].(string)
+			if s.ToolVisibilityFunc(ctx, tName, params) {
+				filtered = append(filtered, t)
+			}
+		}
+		tools = filtered
+	}
+	res, err := s.pageList(ctx, "tools", tools, "tools", "name", params)
 	if err != nil {
 		return createErrorResponse(requestID, ErrCodeInvalidParams, err.Error(), nil)
+	}
+	if GetRequestContext(ctx).ProtocolVersion == StatelessProtocolVersion {
+		res["resultType"] = "complete"
+		res["ttlMs"] = 0
+		res["cacheScope"] = "private"
 	}
 	return createSuccessResponse(requestID, res)
 }
 
 func (s *Server) handleToolsCall(ctx context.Context, requestID any, params map[string]any) map[string]any {
+	if s.ToolsCallInterceptorFunc != nil {
+		res, rpcErr, handled := s.ToolsCallInterceptorFunc(ctx, params)
+		if handled {
+			if rpcErr != nil {
+				return createErrorResponse(requestID, rpcErr.Code, rpcErr.Message, rpcErr.Data)
+			}
+			return createSuccessResponse(requestID, res)
+		}
+	}
+
 	toolName, _ := params["name"].(string)
 	if toolName == "" {
 		return createErrorResponse(requestID, ErrCodeInvalidParams, "Missing 'name' parameter", nil)

@@ -6,8 +6,8 @@
 vault.example.com {
 	encode zstd gzip
 
-	# Ensure Server-Sent Events on GET /mcp stream immediately without proxy buffering
-	@mcp path /mcp
+	# Route MCP endpoint and experimental io.modelcontextprotocol/files child transfer paths
+	@mcp path /mcp /mcp/*
 	handle @mcp {
 		reverse_proxy 127.0.0.1:8080 {
 			flush_interval -1

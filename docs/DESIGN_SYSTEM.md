@@ -84,8 +84,8 @@ No CSS framework, web font, external CDN, or icon dependency is used. All rules 
 - **Inputs (`input`, `select`, `textarea`)**: Single `1px solid var(--border)` outline (`4px` radius) with `2px solid var(--accent)` `:focus-visible` / `:focus-within` ring.
 
 ### 4.4 Typeahead Search (`<TypeaheadSearch />`)
-- Combines **inline ghost completion** (`.typeahead-ghost-layer` rendering the untyped suffix in `--muted` right after the caret, accepted with `Tab` or `→`) and an elevated `--raised` listbox flyout (`1px solid var(--border)`, `border-radius: 8px`).
-- Supports `/` and `Ctrl/Cmd+K` global focus, direct type-to-find in view mode, `↑`/`↓` live inspector preview, `Enter` to commit, and `Escape` to close/clear.
+- Combines **inline ghost completion** (`.typeahead-ghost-layer` rendering the untyped suffix in `--muted` right after the caret, accepted with `Tab` or `→`) directly with the unified middle-column results list (avoiding duplicate stacked popovers).
+- Typing searches globally across the vault (boosting matches in the current folder), auto-selects the top match live in the inspector, and supports `/` and `Ctrl/Cmd+K` global focus, `↑`/`↓` row stepping, `Enter`, and `Escape` to clear while keeping the chosen entry open.
 
 ### 4.5 Inspector Reading Column & `<OtpQrCode />`
 - **Property List (`.prop-list`)**: Grid rows (`150px minmax(0, 1fr) auto`) separated by `1px solid var(--border)` top borders (`first-child` unbordered) — keeping labels, monospace values, and compact `Reveal`/`Copy` actions aligned on one clean axis without nested boxes.

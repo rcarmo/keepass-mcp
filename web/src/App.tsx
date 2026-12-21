@@ -25,7 +25,11 @@ import {
 } from "./components/Icons";
 import { LoginView } from "./components/LoginView";
 import { OtpLiveCard } from "./components/OtpLiveCard";
-import { highlightMatches, TypeaheadSearch } from "./components/TypeaheadSearch";
+import {
+  highlightMatches,
+  matchesEntryQuery,
+  TypeaheadSearch,
+} from "./components/TypeaheadSearch";
 
 type NavSelection =
   | { type: "all" }
@@ -63,6 +67,95 @@ function flattenGroupPaths(nodes: GroupNode[]): string[] {
   return out;
 }
 
+function entryMatchesScope(
+  item: EntrySummary,
+  nav: NavSelection,
+  selectedTag: string,
+  kindFilter: string
+): boolean {
+  if (nav.type === "audit") return false;
+
+  if (nav.type === "recycle") {
+    if (!item.in_recycle_bin) return false;
+  } else {
+    if (item.in_recycle_bin) return false;
+  }
+
+  if (nav.type === "otp" && !item.has_otp) return false;
+  if (nav.type === "tokens" && item.kind !== "service_token" && item.kind !== "api_key") {
+    return false;
+  }
+  if (
+    nav.type === "keys" &&
+    !item.group_path.startsWith("keys") &&
+    item.kind !== "ssh_key" &&
+    item.kind !== "tls_cert" &&
+    item.kind !== "gpg_key" &&
+    item.kind !== "age_key"
+  ) {
+    return false;
+  }
+  if (nav.type === "group") {
+    const p = nav.path.toLowerCase();
+    const gp = (item.group_path || "").toLowerCase();
+    if (gp !== p && !gp.startsWith(p + "/")) return false;
+  }
+
+  if (selectedTag && !(item.tags || []).some((t) => t.toLowerCase() === selectedTag.toLowerCase())) {
+    return false;
+  }
+  if (kindFilter && item.kind !== kindFilter) {
+    return false;
+  }
+  return true;
+}
+
+function filterAndRankEntries(
+  catalog: EntrySummary[],
+  nav: NavSelection,
+  selectedTag: string,
+  kindFilter: string,
+  searchQuery: string
+): EntrySummary[] {
+  if (nav.type === "audit") return [];
+  const q = searchQuery.trim();
+  const scored: { item: EntrySummary; score: number }[] = [];
+
+  for (const item of catalog) {
+    if (!q) {
+      if (entryMatchesScope(item, nav, selectedTag, kindFilter)) {
+        scored.push({ item, score: 1 });
+      }
+      continue;
+    }
+
+    // When searching with a query, search across the whole vault (or Recycle Bin when in Recycle view),
+    // boosting items that also match the currently selected sidebar scope.
+    if (nav.type === "recycle" ? !item.in_recycle_bin : item.in_recycle_bin) {
+      continue;
+    }
+    if (selectedTag && !(item.tags || []).some((t) => t.toLowerCase() === selectedTag.toLowerCase())) {
+      continue;
+    }
+    if (kindFilter && item.kind !== kindFilter) {
+      continue;
+    }
+
+    const baseScore = matchesEntryQuery(item, q);
+    if (baseScore > 0) {
+      const scopeBoost = entryMatchesScope(item, nav, "", "") ? 20 : 0;
+      scored.push({ item, score: baseScore + scopeBoost });
+    }
+  }
+
+  scored.sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score;
+    return a.item.path.localeCompare(b.item.path);
+  });
+
+  return scored.map((s) => s.item);
+}
+
 export function App() {
   const [theme, setTheme] = useState<ThemeChoice>(() => {
     try {
@@ -78,6 +171,7 @@ export function App() {
   const [authenticated, setAuthenticated] = useState(false);
   const [overview, setOverview] = useState<VaultOverview | null>(null);
   const [groups, setGroups] = useState<GroupNode[]>([]);
+  const [catalog, setCatalog] = useState<EntrySummary[]>([]);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [nav, setNav] = useState<NavSelection>({ type: "all" });
@@ -85,8 +179,6 @@ export function App() {
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [kindFilter, setKindFilter] = useState<string>("");
 
-  const [entries, setEntries] = useState<EntrySummary[]>([]);
-  const [catalog, setCatalog] = useState<EntrySummary[]>([]);
   const [selectedUuid, setSelectedUuid] = useState<string>("");
   const [detail, setDetail] = useState<EntryDetail | null>(null);
   const [keyInspection, setKeyInspection] = useState<KeyInspection | null>(null);
@@ -100,6 +192,8 @@ export function App() {
   const [toast, setToast] = useState<string>("");
   const toastTimer = useRef<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const listScrollRef = useRef<HTMLDivElement | null>(null);
+  const detailReqSeq = useRef(0);
 
   useEffect(() => {
     applyThemeChoice(theme);
@@ -120,22 +214,24 @@ export function App() {
     setAuthenticated(false);
     setOverview(null);
     setDetail(null);
-    setEntries([]);
     setCatalog([]);
+    setSelectedUuid("");
     if (window.location.pathname !== "/login") {
       window.history.replaceState(null, "", "/login");
     }
   }, []);
 
-  const refreshSidebar = useCallback(async () => {
+  const refreshVault = useCallback(async () => {
     const [ov, grp, allEntries] = await Promise.all([
       api.overview(),
       api.groups(true),
-      api.search({}),
+      api.search({ include_recycle_bin: true }),
     ]);
+    const loaded = allEntries.entries || [];
     setOverview(ov);
     setGroups(grp.groups || []);
-    setCatalog(allEntries.entries || []);
+    setCatalog(loaded);
+    return loaded;
   }, []);
 
   useEffect(() => {
@@ -145,9 +241,17 @@ export function App() {
         if (sess.authenticated && sess.overview) {
           setAuthenticated(true);
           setOverview(sess.overview);
-          const [grp, allEntries] = await Promise.all([api.groups(true), api.search({})]);
+          const [grp, allEntries] = await Promise.all([
+            api.groups(true),
+            api.search({ include_recycle_bin: true }),
+          ]);
+          const loaded = allEntries.entries || [];
           setGroups(grp.groups || []);
-          setCatalog(allEntries.entries || []);
+          setCatalog(loaded);
+          const firstActive = loaded.find((e) => !e.in_recycle_bin);
+          if (firstActive) {
+            setSelectedUuid(firstActive.uuid);
+          }
           if (window.location.pathname === "/login") {
             window.history.replaceState(null, "", "/");
           }
@@ -162,64 +266,30 @@ export function App() {
     })();
   }, [handleUnauthorized]);
 
-  const loadEntries = useCallback(async () => {
-    if (!authenticated) return;
-    if (nav.type === "audit") {
-      try {
-        const rep = await api.audit();
-        setAuditReport(rep);
-      } catch (e: any) {
-        if (e instanceof UnauthorizedError) handleUnauthorized();
-      }
-      return;
-    }
+  // Synchronous, zero-race entry list derived from catalog + current scope & query
+  const entries = useMemo(
+    () => filterAndRankEntries(catalog, nav, selectedTag, kindFilter, searchQuery),
+    [catalog, nav, selectedTag, kindFilter, searchQuery]
+  );
 
+  const runAudit = useCallback(async () => {
     try {
-      const params: Parameters<typeof api.search>[0] = {
-        query: searchQuery.replace(/#/g, "").trim() || undefined,
-        tag: selectedTag || undefined,
-        kind: kindFilter || undefined,
-      };
-      if (nav.type === "otp") {
-        params.has_otp = true;
-      } else if (nav.type === "tokens") {
-        params.kind = kindFilter || "service_token";
-      } else if (nav.type === "keys") {
-        params.path_prefix = "keys";
-      } else if (nav.type === "recycle") {
-        params.include_recycle_bin = true;
-      } else if (nav.type === "group") {
-        params.path_prefix = nav.path;
-        if (nav.path.toLowerCase() === "recycle bin") {
-          params.include_recycle_bin = true;
-        }
-      }
-
-      const res = await api.search(params);
-      let list = res.entries || [];
-      if (nav.type === "recycle") {
-        list = list.filter((it) => it.in_recycle_bin);
-      }
-      setEntries(list);
-      if (list.length > 0 && (!selectedUuid || !list.some((e) => e.uuid === selectedUuid))) {
-        if (mode === "view") {
-          setSelectedUuid(list[0]!.uuid);
-        }
-      } else if (list.length === 0 && mode === "view") {
-        setSelectedUuid("");
-        setDetail(null);
-      }
+      const rep = await api.audit();
+      setAuditReport(rep);
     } catch (e: any) {
       if (e instanceof UnauthorizedError) handleUnauthorized();
     }
-  }, [authenticated, nav, searchQuery, selectedTag, kindFilter, selectedUuid, mode, handleUnauthorized]);
+  }, [handleUnauthorized]);
 
   useEffect(() => {
-    void loadEntries();
-  }, [loadEntries]);
+    if (authenticated && nav.type === "audit") {
+      void runAudit();
+    }
+  }, [authenticated, nav.type, runAudit]);
 
   const loadSelectedEntry = useCallback(
     async (uuid: string) => {
+      const reqId = ++detailReqSeq.current;
       if (!uuid) {
         setDetail(null);
         setKeyInspection(null);
@@ -229,9 +299,11 @@ export function App() {
       setRevealedCustom({});
       try {
         const res = await api.getEntry(uuid, false);
+        if (reqId !== detailReqSeq.current) return;
         setDetail(res.entry);
         setKeyInspection(res.key_inspection || null);
       } catch (e: any) {
+        if (reqId !== detailReqSeq.current) return;
         if (e instanceof UnauthorizedError) {
           handleUnauthorized();
         } else {
@@ -245,8 +317,22 @@ export function App() {
   useEffect(() => {
     if (authenticated && selectedUuid && mode === "view") {
       void loadSelectedEntry(selectedUuid);
+    } else if (!selectedUuid) {
+      setDetail(null);
+      setKeyInspection(null);
     }
   }, [authenticated, selectedUuid, mode, loadSelectedEntry]);
+
+  // Scroll newly selected entry row into view smoothly inside the middle list
+  useEffect(() => {
+    if (!selectedUuid || !listScrollRef.current) return;
+    requestAnimationFrame(() => {
+      const activeEl = listScrollRef.current?.querySelector<HTMLElement>(
+        '.entry-row[aria-current="true"]'
+      );
+      activeEl?.scrollIntoView({ block: "nearest" });
+    });
+  }, [selectedUuid, nav, searchQuery]);
 
   const allGroupPaths = useMemo(() => flattenGroupPaths(groups), [groups]);
 
@@ -265,18 +351,69 @@ export function App() {
           setOverview(ov);
           setAuthenticated(true);
           window.history.replaceState(null, "", "/");
-          const [grp, allEntries] = await Promise.all([api.groups(true), api.search({})]);
+          const [grp, allEntries] = await Promise.all([
+            api.groups(true),
+            api.search({ include_recycle_bin: true }),
+          ]);
+          const loaded = allEntries.entries || [];
           setGroups(grp.groups || []);
-          setCatalog(allEntries.entries || []);
+          setCatalog(loaded);
+          const firstActive = loaded.find((e) => !e.in_recycle_bin);
+          if (firstActive) {
+            setSelectedUuid(firstActive.uuid);
+          }
         }}
       />
     );
   }
 
+  // Navigating to a sidebar scope selects the first matching entry if current selection is outside that scope
   const selectNav = (next: NavSelection) => {
     setNav(next);
     setMode("view");
     setDrawerOpen(false);
+    if (next.type === "audit") return;
+
+    let nextQuery = searchQuery;
+    let nextEntries = filterAndRankEntries(catalog, next, selectedTag, kindFilter, nextQuery);
+    if (nextEntries.length === 0 && nextQuery) {
+      nextQuery = "";
+      setSearchQuery("");
+      nextEntries = filterAndRankEntries(catalog, next, selectedTag, kindFilter, "");
+    }
+    if (!nextEntries.some((e) => e.uuid === selectedUuid)) {
+      setSelectedUuid(nextEntries[0]?.uuid || "");
+    }
+  };
+
+  // Navigating directly to a specific entry (from Typeahead click/Enter or Audit Open button)
+  const navigateToEntry = (item: EntrySummary) => {
+    setMode("view");
+    setDrawerOpen(false);
+    setSearchQuery("");
+
+    let nextNav = nav;
+    let nextTag = selectedTag;
+    let nextKind = kindFilter;
+
+    if (!entryMatchesScope(item, nextNav, nextTag, nextKind)) {
+      if (item.in_recycle_bin) {
+        nextNav = { type: "recycle" };
+      } else if (!entryMatchesScope(item, nextNav, "", "")) {
+        nextNav = { type: "all" };
+      }
+      if (nextTag && !(item.tags || []).some((t) => t.toLowerCase() === nextTag.toLowerCase())) {
+        nextTag = "";
+      }
+      if (nextKind && item.kind !== nextKind) {
+        nextKind = "";
+      }
+      setNav(nextNav);
+      setSelectedTag(nextTag);
+      setKindFilter(nextKind);
+    }
+
+    setSelectedUuid(item.uuid);
   };
 
   const handleLogout = async () => {
@@ -342,8 +479,8 @@ export function App() {
     try {
       await api.rotateSecret(detail.uuid);
       showToast("Rotated secret (saved prior version in history)");
+      await refreshVault();
       await loadSelectedEntry(detail.uuid);
-      await refreshSidebar();
     } catch (e: any) {
       showToast(e?.message || "Rotation failed");
     }
@@ -357,12 +494,12 @@ export function App() {
     if (!window.confirm(promptMsg)) return;
 
     try {
-      await api.deleteEntry(detail.uuid, permanent);
+      const deletingUuid = detail.uuid;
+      await api.deleteEntry(deletingUuid, permanent);
       showToast(permanent ? "Permanently deleted entry" : "Moved to Recycle Bin");
-      setSelectedUuid("");
-      setDetail(null);
-      await refreshSidebar();
-      await loadEntries();
+      const updatedCatalog = await refreshVault();
+      const remaining = filterAndRankEntries(updatedCatalog, nav, selectedTag, kindFilter, searchQuery);
+      setSelectedUuid(remaining[0]?.uuid || "");
     } catch (e: any) {
       showToast(e?.message || "Delete failed");
     }
@@ -375,7 +512,7 @@ export function App() {
     if (!input || !input.trim()) return;
     try {
       await api.createGroup(input.trim());
-      await refreshSidebar();
+      await refreshVault();
       selectNav({ type: "group", path: input.trim().replace(/^\/+|\/+$/g, "") });
       showToast("Created folder");
     } catch (e: any) {
@@ -412,6 +549,7 @@ export function App() {
       const b64 = btoa(binary);
       await api.putAttachment(detail.uuid, file.name, b64);
       showToast(`Attached ${file.name}`);
+      await refreshVault();
       await loadSelectedEntry(detail.uuid);
     } catch (e: any) {
       showToast(e?.message || "Attachment upload failed");
@@ -554,7 +692,23 @@ export function App() {
                     type="button"
                     class="tag-btn"
                     aria-pressed={selectedTag === tag}
-                    onClick={() => setSelectedTag((prev) => (prev === tag ? "" : tag))}
+                    onClick={() => {
+                      const nextTag = selectedTag === tag ? "" : tag;
+                      setSelectedTag(nextTag);
+                      if (nav.type === "audit") setNav({ type: "all" });
+                      setMode("view");
+                      setDrawerOpen(false);
+                      const nextList = filterAndRankEntries(
+                        catalog,
+                        nav.type === "audit" ? { type: "all" } : nav,
+                        nextTag,
+                        kindFilter,
+                        searchQuery
+                      );
+                      if (!nextList.some((e) => e.uuid === selectedUuid)) {
+                        setSelectedUuid(nextList[0]?.uuid || "");
+                      }
+                    }}
                   >
                     {tag} · {count}
                   </button>
@@ -592,16 +746,31 @@ export function App() {
         <div class="pane-list-toolbar">
           <TypeaheadSearch
             query={searchQuery}
-            onQueryChange={setSearchQuery}
+            onQueryChange={(nextQ) => {
+              const effNav = nav.type === "audit" && nextQ.trim() ? ({ type: "all" } as NavSelection) : nav;
+              if (nav.type === "audit" && nextQ.trim()) {
+                setNav({ type: "all" });
+              }
+              setSearchQuery(nextQ);
+              if (nextQ.trim()) {
+                const nextList = filterAndRankEntries(catalog, effNav, selectedTag, kindFilter, nextQ);
+                if (nextList.length > 0) {
+                  setMode("view");
+                  setSelectedUuid(nextList[0]!.uuid);
+                }
+              }
+            }}
+            results={entries}
             catalog={catalog}
             groupPaths={allGroupPaths}
             tags={Object.keys(overview?.tag_counts || {})}
             selectedUuid={selectedUuid}
-            enableDirectTypeToFind={mode === "view"}
-            onSelectEntry={(uuid) => {
-              if (nav.type === "audit") setNav({ type: "all" });
-              setSelectedUuid(uuid);
+            onSelectEntry={(item) => {
+              if (!entryMatchesScope(item, nav, selectedTag, kindFilter)) {
+                setNav(item.in_recycle_bin ? { type: "recycle" } : { type: "all" });
+              }
               setMode("view");
+              setSelectedUuid(item.uuid);
             }}
           />
           <div class="list-toolbar-row">
@@ -611,7 +780,21 @@ export function App() {
             <select
               id="kind-filter"
               value={kindFilter}
-              onChange={(e) => setKindFilter((e.target as HTMLSelectElement).value)}
+              onChange={(e) => {
+                const nextKind = (e.target as HTMLSelectElement).value;
+                setKindFilter(nextKind);
+                if (nav.type === "audit") setNav({ type: "all" });
+                const nextList = filterAndRankEntries(
+                  catalog,
+                  nav.type === "audit" ? { type: "all" } : nav,
+                  selectedTag,
+                  nextKind,
+                  searchQuery
+                );
+                if (!nextList.some((it) => it.uuid === selectedUuid)) {
+                  setSelectedUuid(nextList[0]?.uuid || "");
+                }
+              }}
             >
               <option value="">All kinds</option>
               <option value="login">Logins</option>
@@ -634,14 +817,14 @@ export function App() {
           </div>
         </div>
 
-        <div class="pane-list-scroll">
+        <div ref={listScrollRef} class="pane-list-scroll">
           {nav.type === "audit" ? (
             <p class="muted" style={{ padding: "0.75rem 0.6rem", fontSize: "12px" }}>
               Audit results shown in the detail column.
             </p>
           ) : entries.length === 0 ? (
             <p class="muted" style={{ padding: "0.75rem 0.6rem", fontSize: "13px" }}>
-              No matching entries.
+              No matching entries in current view.
             </p>
           ) : (
             entries.map((item) => {
@@ -653,6 +836,9 @@ export function App() {
                   class="entry-row"
                   aria-current={isSelected ? "true" : undefined}
                   onClick={() => {
+                    if (!entryMatchesScope(item, nav, selectedTag, kindFilter)) {
+                      setNav(item.in_recycle_bin ? { type: "recycle" } : { type: "all" });
+                    }
                     setSelectedUuid(item.uuid);
                     setMode("view");
                   }}
@@ -720,7 +906,7 @@ export function App() {
           )}
 
           {nav.type === "audit" && mode === "view" && (
-            <button type="button" class="quiet sm" onClick={() => void loadEntries()}>
+            <button type="button" class="quiet sm" onClick={() => void runAudit()}>
               Re-run audit
             </button>
           )}
@@ -735,11 +921,14 @@ export function App() {
               onCancel={() => setMode("view")}
               onToast={showToast}
               onSaved={async (saved) => {
-                setMode("view");
-                setSelectedUuid(saved.uuid);
-                if (nav.type === "audit") setNav({ type: "all" });
-                await refreshSidebar();
-                await loadEntries();
+                const updatedCatalog = await refreshVault();
+                const found = updatedCatalog.find((e) => e.uuid === saved.uuid);
+                if (found) {
+                  navigateToEntry(found);
+                } else {
+                  setMode("view");
+                  setSelectedUuid(saved.uuid);
+                }
                 await loadSelectedEntry(saved.uuid);
               }}
             />
@@ -750,10 +939,14 @@ export function App() {
               onCancel={() => setMode("view")}
               onToast={showToast}
               onSaved={async (saved) => {
-                setMode("view");
-                setSelectedUuid(saved.uuid);
-                await refreshSidebar();
-                await loadEntries();
+                const updatedCatalog = await refreshVault();
+                const found = updatedCatalog.find((e) => e.uuid === saved.uuid);
+                if (found) {
+                  navigateToEntry(found);
+                } else {
+                  setMode("view");
+                  setSelectedUuid(saved.uuid);
+                }
                 await loadSelectedEntry(saved.uuid);
               }}
             />
@@ -804,8 +997,13 @@ export function App() {
                           type="button"
                           class="quiet sm"
                           onClick={() => {
-                            setNav({ type: "all" });
-                            setSelectedUuid(f.uuid!);
+                            const matched = catalog.find((c) => c.uuid === f.uuid);
+                            if (matched) {
+                              navigateToEntry(matched);
+                            } else {
+                              setNav({ type: "all" });
+                              setSelectedUuid(f.uuid!);
+                            }
                           }}
                         >
                           Open
@@ -1143,6 +1341,7 @@ export function App() {
                                 if (!window.confirm(`Remove attachment "${att.name}"?`)) return;
                                 await api.deleteAttachment(detail.uuid, att.name);
                                 showToast("Removed attachment");
+                                await refreshVault();
                                 await loadSelectedEntry(detail.uuid);
                               }}
                             >

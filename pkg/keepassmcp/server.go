@@ -118,6 +118,7 @@ func New(opts Options) (*umcp.Server, error) {
 	}
 
 	registerTools(srv, opts.Vault, notifyMutation)
+	registerFileTransferExtension(srv, opts.Vault, notifyMutation)
 	registerPrompts(srv)
 	if err := registerResourcesAndCompletions(srv, opts.Vault); err != nil {
 		return nil, err

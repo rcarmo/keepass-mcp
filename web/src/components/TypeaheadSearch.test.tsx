@@ -82,12 +82,13 @@ describe("TypeaheadSearch", () => {
       <TypeaheadSearch
         query="per"
         onQueryChange={() => {}}
+        results={sampleCatalog}
         catalog={sampleCatalog}
         selectedUuid=""
         onSelectEntry={() => {}}
       />
     );
-    expect(html).toContain('aria-autocomplete="both"');
+    expect(html).toContain('aria-autocomplete="inline"');
     expect(html).toContain("typeahead-ghost-suffix");
     expect(html).toContain(">sonal<");
   });

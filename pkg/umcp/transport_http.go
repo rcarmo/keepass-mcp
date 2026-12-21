@@ -204,6 +204,17 @@ func (s *Server) StreamableHTTPHandler(cfg HTTPConfig) http.Handler {
 			reqPath = "/"
 		}
 
+		// Route child transfer paths under cfg.Endpoint (e.g. /mcp/files/upload, /mcp/files/download)
+		endpointPrefix := strings.TrimRight(cfg.Endpoint, "/") + "/"
+		if s.HTTPBodyRoute != nil && strings.HasPrefix(reqPath, endpointPrefix) {
+			subPath := "/" + strings.TrimPrefix(reqPath, endpointPrefix)
+			if s.HTTPBodyRoute.Match != nil && s.HTTPBodyRoute.Match(subPath) {
+				applyCORSHeaders(w, allowedOrigin)
+				s.HTTPBodyRoute.Handle(r.Context(), w, r, subPath)
+				return
+			}
+		}
+
 		if reqPath != cfg.Endpoint {
 			s.serveAuxiliaryRoute(w, r, cfg.MaxRequestBytes, allowedOrigin, trustProxy)
 			return
@@ -217,7 +228,7 @@ func (s *Server) StreamableHTTPHandler(cfg HTTPConfig) http.Handler {
 			}
 			writeEmpty(w, http.StatusNoContent, allowedOrigin, map[string]string{
 				"Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
-				"Access-Control-Allow-Headers": "Content-Type, Accept, MCP-Protocol-Version, Mcp-Session-Id, Last-Event-ID, Authorization",
+				"Access-Control-Allow-Headers": "Content-Type, Accept, MCP-Protocol-Version, Mcp-Method, Mcp-Name, Mcp-Session-Id, Last-Event-ID, Authorization",
 			})
 		case http.MethodGet:
 			s.handleStreamableGET(w, r, allowedOrigin, trustProxy)
@@ -583,10 +594,52 @@ func (s *Server) handleStreamablePOST(w http.ResponseWriter, r *http.Request, ma
 	}
 
 	rpcMethod, hasMethod := reqMap["method"].(string)
+	paramsMap, _ := reqMap["params"].(map[string]any)
 	rawVer := r.Header.Get("MCP-Protocol-Version")
 	var versionPtr *string
 	if rawVer != "" {
 		versionPtr = &rawVer
+	}
+
+	// Stateless MCP 2026-07-28 path (required for io.modelcontextprotocol/files)
+	if s.isModern2026Request(r, paramsMap) {
+		if rpcErr := s.validateModern2026Request(r, reqMap, paramsMap); rpcErr != nil {
+			writeJSON(w, http.StatusBadRequest, createErrorResponse(reqMap["id"], rpcErr.Code, rpcErr.Message, rpcErr.Data), origin, nil)
+			return
+		}
+		var toolName string
+		if rpcMethod == "tools/call" && paramsMap != nil {
+			toolName, _ = paramsMap["name"].(string)
+		}
+		authorized, authzStatus := s.authorizeHTTP(enrichedCtx, principal, rpcMethod, toolName)
+		if authzStatus != 0 {
+			writeEmpty(w, authzStatus, origin, nil)
+			return
+		}
+		if !authorized {
+			writeEmpty(w, http.StatusForbidden, origin, nil)
+			return
+		}
+		rc := RequestContext{
+			Transport:       "streamable-http",
+			ProtocolVersion: StatelessProtocolVersion,
+			Principal:       principal.Name,
+			Peer:            clientPeer(r, trustProxy),
+			Path:            r.URL.Path,
+			Headers:         lowerHeaders(r.Header),
+		}
+		resp := s.ProcessRequest(enrichedCtx, body, rc)
+		if resp == nil {
+			writeEmpty(w, http.StatusAccepted, origin, nil)
+			return
+		}
+		if resMap, ok := resp["result"].(map[string]any); ok {
+			if _, hasRT := resMap["resultType"]; !hasRT && rpcMethod == "tools/call" {
+				resMap["resultType"] = "complete"
+			}
+		}
+		writeJSON(w, http.StatusOK, resp, origin, nil)
+		return
 	}
 
 	if rpcMethod != "initialize" && versionPtr != nil && !IsSupportedProtocolVersion(*versionPtr) {
