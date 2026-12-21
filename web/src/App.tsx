@@ -142,7 +142,7 @@ export function App() {
 
     try {
       const params: Parameters<typeof api.search>[0] = {
-        query: searchQuery.trim() || undefined,
+        query: searchQuery.replace(/#/g, "").trim() || undefined,
         tag: selectedTag || undefined,
         kind: kindFilter || undefined,
       };
@@ -530,6 +530,8 @@ export function App() {
             query={searchQuery}
             onQueryChange={setSearchQuery}
             catalog={catalog}
+            groupPaths={allGroupPaths}
+            tags={Object.keys(overview?.tag_counts || {})}
             selectedUuid={selectedUuid}
             enableDirectTypeToFind={mode === "view"}
             onSelectEntry={(uuid) => {

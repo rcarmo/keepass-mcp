@@ -497,25 +497,81 @@ button {
   position: relative;
   display: flex;
   align-items: center;
+  background: var(--colorNeutralBackground1);
+  border-radius: var(--borderRadiusSmall);
 }
 
 .typeahead-search-icon {
   position: absolute;
   left: 9px;
+  z-index: 2;
   display: inline-flex;
   align-items: center;
   color: var(--colorNeutralForeground3);
   pointer-events: none;
 }
 
+.typeahead-ghost-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: flex;
+  align-items: center;
+  padding: 6px 28px;
+  border: 1px solid transparent;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: normal;
+  pointer-events: none;
+  overflow: hidden;
+  white-space: pre;
+}
+
+.typeahead-ghost-typed {
+  color: transparent;
+  white-space: pre;
+}
+
+.typeahead-ghost-suffix {
+  color: var(--colorNeutralForeground4);
+  white-space: pre;
+}
+
 .typeahead-input {
+  position: relative;
+  z-index: 1;
+  background: transparent;
   padding-left: 28px;
   padding-right: 28px;
+}
+
+.typeahead-clear-btn {
+  position: absolute;
+  right: 6px;
+  z-index: 2;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--colorNeutralForeground3);
+  font-size: 11px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.typeahead-clear-btn:hover {
+  background: var(--colorSubtleBackgroundHover);
+  color: var(--colorNeutralForeground1);
 }
 
 .typeahead-kbd {
   position: absolute;
   right: 8px;
+  z-index: 2;
   padding: 1px 6px;
   font-family: var(--fontFamilyMono);
   font-size: 11px;
