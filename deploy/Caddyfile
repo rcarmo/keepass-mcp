@@ -1,0 +1,30 @@
+# Production Caddyfile for keepass-mcp (Streamable HTTP MCP + Embedded Fluent Web UI)
+#
+# Run keepass-mcp on loopback:
+#   keepass-mcp --kdbx /var/lib/keepass-mcp/vault.kdbx --http --host 127.0.0.1 --port 8080 --trust-proxy
+
+vault.example.com {
+	encode zstd gzip
+
+	# Ensure Server-Sent Events on GET /mcp stream immediately without proxy buffering
+	@mcp path /mcp
+	handle @mcp {
+		reverse_proxy 127.0.0.1:8080 {
+			flush_interval -1
+			health_uri /healthz
+			health_interval 30s
+			transport http {
+				read_timeout 0
+				write_timeout 0
+			}
+		}
+	}
+
+	# Embedded Preact Web UI (/login, /, /assets/*, /api/*) and /healthz
+	handle {
+		reverse_proxy 127.0.0.1:8080 {
+			health_uri /healthz
+			health_interval 30s
+		}
+	}
+}

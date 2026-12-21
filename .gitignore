@@ -1,0 +1,14 @@
+# Binaries & build outputs
+/keepass-mcp
+/bin/
+*.exe
+*.out
+*.test
+
+# Frontend dependencies (dist/ is committed/generated into pkg/webui/dist for go:embed)
+web/node_modules/
+
+# Test / local vaults & logs
+*.kdbx
+*.kdbx.tmp.*
+mcpserver.log

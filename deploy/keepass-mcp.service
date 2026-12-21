@@ -1,0 +1,28 @@
+[Unit]
+Description=KeePass Vault MCP Server & Embedded Web UI
+After=network.target
+
+[Service]
+Type=simple
+User=keepass-mcp
+Group=keepass-mcp
+WorkingDirectory=/var/lib/keepass-mcp
+ExecStart=/usr/local/bin/keepass-mcp \
+  --kdbx /var/lib/keepass-mcp/vault.kdbx \
+  --http \
+  --host 127.0.0.1 \
+  --port 8080 \
+  --trust-proxy
+Restart=on-failure
+RestartSec=3
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/keepass-mcp
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
