@@ -2,6 +2,8 @@
 
 A self-contained [Model Context Protocol (MCP)](https://modelcontextprotocol.io) server and Fluent 2 human Web UI in Go for KeePass `.kdbx` vaults — modeled directly after the [`rcarmo/umcp`](https://github.com/rcarmo/umcp) core and unlocked by the MCP `Authorization: Bearer <token>` header.
 
+![keepass-mcp Fluent 2 Web UI with Typeahead Find, live TOTP, and QR code enrollment](docs/screenshot.png)
+
 ---
 
 ## ✨ Features
@@ -25,8 +27,8 @@ A self-contained [Model Context Protocol (MCP)](https://modelcontextprotocol.io)
 - **Embedded Preact + Fluent 2 Web UI (`pkg/webui`, `web/`)**:
   - Bundled and type-checked with **Bun 1.5**, embedded directly into the Go binary via `//go:embed`.
   - `/login` unlocks the vault with the Bearer token into an encrypted `HttpOnly; SameSite=Strict` session cookie.
-  - Fluent 2 UX design with automatic OS **light/dark** system colors (`prefers-color-scheme`) and native system font CSS.
-  - Full search, folder/tag browsing, create/edit/tweak, inline CSPRNG generator, custom fields, attachments, revision history, vault audit, and a dedicated **`<OtpQrCode />` Preact SVG component** for live TOTP codes + scannable `otpauth://` QR codes.
+  - Fluent 2 UX design with crisp inline SVG iconography, automatic OS **light/dark** system colors (`prefers-color-scheme`), and native system font CSS.
+  - Instant **Typeahead Find** (`/` or `Ctrl/Cmd+K`, plus direct type-to-find from anywhere in view mode with highlighted substring matches and arrow-key navigation), folder/tag browsing, create/edit/tweak, inline CSPRNG generator, custom fields, attachments, revision history, vault audit, and a dedicated **`<OtpQrCode />` Preact SVG component** for live TOTP codes + scannable `otpauth://` QR codes.
 
 ---
 

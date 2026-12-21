@@ -11,8 +11,20 @@ import {
   type VaultOverview,
 } from "./api";
 import { EntryEditor } from "./components/EntryEditor";
+import {
+  FluentAllIcon,
+  FluentAuditIcon,
+  FluentFolderIcon,
+  FluentKeyIcon,
+  FluentOtpIcon,
+  FluentTokenIcon,
+  FluentTrashIcon,
+  FluentVaultIcon,
+  KindFluentIcon,
+} from "./components/Icons";
 import { LoginView } from "./components/LoginView";
 import { OtpLiveCard } from "./components/OtpLiveCard";
+import { highlightMatches, TypeaheadSearch } from "./components/TypeaheadSearch";
 
 type NavSelection =
   | { type: "all" }
@@ -22,25 +34,6 @@ type NavSelection =
   | { type: "recycle" }
   | { type: "audit" }
   | { type: "group"; path: string };
-
-function kindIcon(kind: string): string {
-  switch (kind) {
-    case "service_token":
-    case "api_key":
-      return "🪙";
-    case "ssh_key":
-    case "tls_cert":
-    case "gpg_key":
-    case "age_key":
-      return "🗝️";
-    case "database":
-      return "🗄️";
-    case "note":
-      return "📝";
-    default:
-      return "🔑";
-  }
-}
 
 function flattenGroupPaths(nodes: GroupNode[]): string[] {
   const out: string[] = [];
@@ -68,6 +61,7 @@ export function App() {
   const [kindFilter, setKindFilter] = useState<string>("");
 
   const [entries, setEntries] = useState<EntrySummary[]>([]);
+  const [catalog, setCatalog] = useState<EntrySummary[]>([]);
   const [selectedUuid, setSelectedUuid] = useState<string>("");
   const [detail, setDetail] = useState<EntryDetail | null>(null);
   const [keyInspection, setKeyInspection] = useState<KeyInspection | null>(null);
@@ -93,15 +87,21 @@ export function App() {
     setOverview(null);
     setDetail(null);
     setEntries([]);
+    setCatalog([]);
     if (window.location.pathname !== "/login") {
       window.history.replaceState(null, "", "/login");
     }
   }, []);
 
   const refreshSidebar = useCallback(async () => {
-    const [ov, grp] = await Promise.all([api.overview(), api.groups(true)]);
+    const [ov, grp, allEntries] = await Promise.all([
+      api.overview(),
+      api.groups(true),
+      api.search({}),
+    ]);
     setOverview(ov);
     setGroups(grp.groups || []);
+    setCatalog(allEntries.entries || []);
   }, []);
 
   useEffect(() => {
@@ -111,8 +111,9 @@ export function App() {
         if (sess.authenticated && sess.overview) {
           setAuthenticated(true);
           setOverview(sess.overview);
-          const grp = await api.groups(true);
+          const [grp, allEntries] = await Promise.all([api.groups(true), api.search({})]);
           setGroups(grp.groups || []);
+          setCatalog(allEntries.entries || []);
           if (window.location.pathname === "/login") {
             window.history.replaceState(null, "", "/");
           }
@@ -226,8 +227,9 @@ export function App() {
           setOverview(ov);
           setAuthenticated(true);
           window.history.replaceState(null, "", "/");
-          const grp = await api.groups(true);
+          const [grp, allEntries] = await Promise.all([api.groups(true), api.search({})]);
           setGroups(grp.groups || []);
+          setCatalog(allEntries.entries || []);
         }}
       />
     );
@@ -383,8 +385,8 @@ export function App() {
               setMode("view");
             }}
           >
-            <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-              📁 {node.name}
+            <span class="nav-label">
+              <FluentFolderIcon size={14} /> {node.name}
             </span>
             <span class="nav-count">{node.total_entries}</span>
           </button>
@@ -401,7 +403,9 @@ export function App() {
       <aside class="pane-nav">
         <div class="pane-nav-header">
           <div class="vault-brand">
-            <div class="vault-brand-icon">🔐</div>
+            <div class="vault-brand-icon">
+              <FluentVaultIcon size={16} />
+            </div>
             <div style={{ minWidth: 0 }}>
               <div class="vault-brand-title">{overview?.database_name || "KeePass Vault"}</div>
               <div style={{ fontSize: "11px", color: "var(--colorNeutralForeground3)" }}>
@@ -425,7 +429,7 @@ export function App() {
               setMode("view");
             }}
           >
-            <span>🗂️ All Entries</span>
+            <span class="nav-label"><FluentAllIcon /> All Entries</span>
             <span class="nav-count">{overview?.total_entries ?? 0}</span>
           </button>
           <button
@@ -436,7 +440,7 @@ export function App() {
               setMode("view");
             }}
           >
-            <span>⏱️ 2FA / OTP Tokens</span>
+            <span class="nav-label"><FluentOtpIcon /> 2FA / OTP Tokens</span>
             <span class="nav-count">{overview?.otp_configured_count ?? 0}</span>
           </button>
           <button
@@ -447,7 +451,7 @@ export function App() {
               setMode("view");
             }}
           >
-            <span>🪙 Service Tokens</span>
+            <span class="nav-label"><FluentTokenIcon /> Service Tokens</span>
           </button>
           <button
             type="button"
@@ -457,7 +461,7 @@ export function App() {
               setMode("view");
             }}
           >
-            <span>🗝️ SSH &amp; Keys</span>
+            <span class="nav-label"><FluentKeyIcon /> SSH &amp; Keys</span>
           </button>
           <button
             type="button"
@@ -467,7 +471,7 @@ export function App() {
               setMode("view");
             }}
           >
-            <span>🛡️ Vault Audit</span>
+            <span class="nav-label"><FluentAuditIcon /> Vault Audit</span>
             {(overview?.expired_count ?? 0) > 0 && (
               <span class="f-badge f-badge-danger">{overview?.expired_count}</span>
             )}
@@ -480,7 +484,7 @@ export function App() {
               setMode("view");
             }}
           >
-            <span>🗑️ Recycle Bin</span>
+            <span class="nav-label"><FluentTrashIcon /> Recycle Bin</span>
             <span class="nav-count">{overview?.recycle_bin_entries ?? 0}</span>
           </button>
 
@@ -522,12 +526,17 @@ export function App() {
       {/* Middle Entry List Pane */}
       <section class="pane-list">
         <div class="pane-list-toolbar">
-          <input
-            class="f-input"
-            type="search"
-            placeholder="Search title, path, user, URL…"
-            value={searchQuery}
-            onInput={(e) => setSearchQuery((e.target as HTMLInputElement).value)}
+          <TypeaheadSearch
+            query={searchQuery}
+            onQueryChange={setSearchQuery}
+            catalog={catalog}
+            selectedUuid={selectedUuid}
+            enableDirectTypeToFind={mode === "view"}
+            onSelectEntry={(uuid) => {
+              if (nav.type === "audit") setNav({ type: "all" });
+              setSelectedUuid(uuid);
+              setMode("view");
+            }}
           />
           <div class="list-toolbar-row">
             <select
@@ -579,7 +588,7 @@ export function App() {
               >
                 <div class="entry-row-top">
                   <span class="entry-row-title">
-                    {kindIcon(item.kind)} {item.title}
+                    <KindFluentIcon kind={item.kind} size={14} /> {highlightMatches(item.title, searchQuery)}
                   </span>
                   <div style={{ display: "flex", gap: "4px", flexShrink: 0 }}>
                     {item.has_otp && <span class="f-badge f-badge-brand">2FA</span>}
@@ -587,8 +596,12 @@ export function App() {
                   </div>
                 </div>
                 <div class="entry-row-sub">
-                  {item.username ? `${item.username} · ` : ""}
-                  {item.group_path || "(root)"}
+                  {item.username ? (
+                    <>
+                      {highlightMatches(item.username, searchQuery)} ·{" "}
+                    </>
+                  ) : null}
+                  {highlightMatches(item.group_path || "(root)", searchQuery)}
                 </div>
               </button>
             ))
@@ -704,7 +717,7 @@ export function App() {
                 <div>
                   <div class="detail-breadcrumb">{detail.path}</div>
                   <h2 class="detail-hero-title">
-                    {kindIcon(detail.kind)} {detail.title}
+                    <KindFluentIcon kind={detail.kind} size={20} /> {detail.title}
                   </h2>
                   <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginTop: "6px" }}>
                     <span class="f-badge f-badge-brand">{detail.kind}</span>
@@ -1018,7 +1031,7 @@ export function App() {
                   {detail.attachments.map((att) => (
                     <div key={att.name} class="field-value-box">
                       <span class="mono">
-                        📎 {att.name} ({att.size_bytes} bytes)
+                        {att.name} ({att.size_bytes} bytes)
                       </span>
                       <div style={{ display: "flex", gap: "6px" }}>
                         <button

@@ -1,5 +1,6 @@
 import { useState } from "preact/hooks";
 import { api, type VaultOverview } from "../api";
+import { FluentVaultIcon } from "./Icons";
 
 interface LoginViewProps {
   onSuccess: (overview: VaultOverview) => void;
@@ -35,7 +36,7 @@ export function LoginView({ onSuccess }: LoginViewProps) {
       <form class="login-card" onSubmit={handleSubmit}>
         <div class="login-header">
           <div class="login-logo" aria-hidden="true">
-            🔐
+            <FluentVaultIcon size={22} />
           </div>
           <div>
             <h1 class="login-title">KeePass Vault</h1>
