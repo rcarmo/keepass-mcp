@@ -597,7 +597,10 @@ export function App() {
       {/* Left Navigation Sidebar */}
       <aside id="sidebar" class={`pane-nav ${drawerOpen ? "open" : ""}`} aria-label="Vault navigation">
         <header>
-          <h1>{overview?.database_name || "KeePass Vault"}</h1>
+          <span class="sidebar-brand">
+            <img src="/assets/favicon.svg" alt="" width="20" height="20" />
+            <h1>{overview?.database_name || "KeePass Vault"}</h1>
+          </span>
           <button type="button" class="quiet sm" onClick={handleLogout} title="Lock vault">
             Lock
           </button>

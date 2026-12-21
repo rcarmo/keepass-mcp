@@ -259,6 +259,18 @@ textarea {
   gap: 0.75rem;
 }
 
+#auth .auth-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+#auth .auth-brand img,
+aside.pane-nav .sidebar-brand img {
+  flex-shrink: 0;
+  display: block;
+}
+
 #auth p {
   font-size: 14px;
 }
@@ -304,6 +316,13 @@ aside.pane-nav > header {
   padding: 0.6rem 0.6rem 0.6rem 1rem;
   min-height: 52px;
   border-bottom: 1px solid var(--border);
+}
+
+aside.pane-nav .sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
 }
 
 aside.pane-nav > header h1 {

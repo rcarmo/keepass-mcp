@@ -1,4 +1,4 @@
-<img src="docs/icon.svg" alt="keepass-mcp app icon" width="96" height="96" align="right" />
+<img src="docs/icon-256.png" alt="keepass-mcp app icon" width="96" height="96" align="right" />
 
 # keepass-mcp
 
@@ -37,6 +37,8 @@ I wanted a shared keyvault for my agents that used a more or less standard deskt
   - `/login` unlocks the vault with the Bearer token into an encrypted `HttpOnly; SameSite=Strict` session cookie.
   - Fluent 2 UX design ([`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md)) aligned with Microsoft Fluent 2 for Web and `rcarmo/ms-durable`: calm neutral surface hierarchy, crisp inline SVG iconography, automatic OS **light/dark** system colors (`prefers-color-scheme`) plus manual theme switcher, forced-colours & coarse-pointer support, and native system font CSS.
   - Instant **Typeahead Find** (`/` or `Ctrl/Cmd+K`, inline `Tab`/`→` ghost completion, and synchronous vault-wide ranking directly in the unified results list with live inspector selection), folder/tag browsing, create/edit/tweak, inline CSPRNG generator, custom fields, attachments, revision history, vault audit, and a dedicated **`<OtpQrCode />` Preact SVG component** for live TOTP codes + scannable `otpauth://` QR codes.
+
+![keepass-mcp architecture](docs/architecture.svg)
 
 ---
 

@@ -34,7 +34,10 @@ export function LoginView({ onSuccess }: LoginViewProps) {
   return (
     <div id="auth">
       <form onSubmit={handleSubmit}>
-        <h1>KeePass Vault</h1>
+        <div class="auth-brand">
+          <img src="/assets/favicon.svg" alt="" width="36" height="36" />
+          <h1>KeePass Vault</h1>
+        </div>
         <p class="muted">
           Enter the MCP bearer token to unlock the KeePass <code>.kdbx</code> database.
         </p>
