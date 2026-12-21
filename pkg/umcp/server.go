@@ -151,15 +151,17 @@ type Server struct {
 	EventStoreMaxBytes     int
 	EventStoreTTL          time.Duration
 	StreamableHTTPRetryMs  int
+	ElicitationTimeout     time.Duration
 	TrustProxyHeaders      bool
 
-	mu                  sync.RWMutex
-	tools               map[string]*registeredTool
-	prompts             map[string]*registeredPrompt
-	resources           map[string]*registeredResource
-	resourceTemplates   []*registeredResourceTemplate
-	completionProviders map[[3]string]CompletionProvider
-	loggingLevel        string
+	mu                      sync.RWMutex
+	tools                   map[string]*registeredTool
+	prompts                 map[string]*registeredPrompt
+	resources               map[string]*registeredResource
+	resourceTemplates       []*registeredResourceTemplate
+	completionProviders     map[[3]string]CompletionProvider
+	loggingLevel            string
+	stdioClientCapabilities map[string]any
 
 	subMu                sync.RWMutex
 	globalSubscriptions  map[string]bool
@@ -167,6 +169,9 @@ type Server struct {
 
 	reqMu          sync.Mutex
 	activeRequests map[string]context.CancelFunc
+
+	elicitMu      sync.Mutex
+	elicitWaiters map[elicitationWaiterKey]chan map[string]any
 
 	httpMu       sync.Mutex
 	httpSessions map[string]*httpSession
@@ -199,6 +204,7 @@ func NewServer(name, version string) *Server {
 		EventStoreMaxBytes:    64 * 1024,
 		EventStoreTTL:         300 * time.Second,
 		StreamableHTTPRetryMs: 0,
+		ElicitationTimeout:    300 * time.Second,
 		tools:                 make(map[string]*registeredTool),
 		prompts:               make(map[string]*registeredPrompt),
 		resources:             make(map[string]*registeredResource),
@@ -207,6 +213,7 @@ func NewServer(name, version string) *Server {
 		globalSubscriptions:   make(map[string]bool),
 		sessionSubscriptions:  make(map[string]map[string]bool),
 		activeRequests:        make(map[string]context.CancelFunc),
+		elicitWaiters:         make(map[elicitationWaiterKey]chan map[string]any),
 		httpSessions:          make(map[string]*httpSession),
 		sseSessions:           make(map[string]*legacySSESession),
 	}
@@ -934,6 +941,12 @@ func (s *Server) cancelActiveRequest(reqKey string) {
 }
 
 func (s *Server) handleInitialize(ctx context.Context, requestID any, params map[string]any) map[string]any {
+	if GetRequestContext(ctx).Transport == "stdio" {
+		caps, _ := params["capabilities"].(map[string]any)
+		s.mu.Lock()
+		s.stdioClientCapabilities = caps
+		s.mu.Unlock()
+	}
 	cfg := s.getConfig(ctx)
 	proposed, _ := params["protocolVersion"].(string)
 	cfg["protocolVersion"] = ExactOrFallback(proposed, SupportedProtocolVersions[0])

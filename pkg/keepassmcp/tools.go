@@ -393,12 +393,27 @@ func registerTools(srv *umcp.Server, mgr *vault.Manager, onMutate func(entryUUID
 		Generator    *vault.GenerateOptions `json:"generator,omitempty" desc:"CSPRNG generator options when generate=true"`
 		ExpiresAt    *string                `json:"expires_at,omitempty" desc:"Updated expiration date/RFC3339 or 'never'"`
 		RotationNote string                 `json:"rotation_note,omitempty" desc:"Audit note appended under '## Rotation Log' in Notes"`
+		Confirm      bool                   `json:"confirm,omitempty" desc:"Request interactive user confirmation via MCP form elicitation when supported"`
 		Mode         string                 `json:"mode,omitempty" enum:"apply,dry_run" desc:"Execution mode (default 'apply')"`
 	}
 	umcp.RegisterTool(srv, "keepass_rotate_secret",
 		"Rotate an entry's password or custom secret field while preserving the prior version in KeePass History and stamping mcp.last_rotated_at.",
 		func(ctx context.Context, args rotateArgs) (map[string]any, error) {
 			dryRun := strings.EqualFold(args.Mode, "dry_run")
+			if args.Confirm && !dryRun && srv.CanElicit(ctx) {
+				ok, err := elicitConfirmation(ctx, srv, fmt.Sprintf("Rotate secret field on %q?", args.Target))
+				if err != nil {
+					return nil, umcp.NewToolError("%s", err.Error())
+				}
+				if !ok {
+					return map[string]any{
+						"status":     "cancelled",
+						"reason":     "User declined secret rotation via MCP form elicitation.",
+						"target":     args.Target,
+						"next_tools": []string{"keepass_get_entry"},
+					}, nil
+				}
+			}
 			res, err := mgr.RotateSecret(ctx, vault.RotateSecretInput{
 				Target:       args.Target,
 				Field:        args.Field,
@@ -652,17 +667,32 @@ func registerTools(srv *umcp.Server, mgr *vault.Manager, onMutate func(entryUUID
 
 	// 21. keepass_manage_group
 	type manageGroupArgs struct {
-		Operation string  `json:"operation" enum:"ensure,update,move,delete" desc:"Group operation ('ensure' creates missing folders recursively)"`
-		Path      string  `json:"path" desc:"Group slash path (e.g. 'tokens/stripe.com/prod')"`
-		NewPath   string  `json:"new_path,omitempty" desc:"Destination group path for 'update' or 'move'"`
-		Notes     *string `json:"notes,omitempty" desc:"Optional folder description/notes"`
-		Permanent bool    `json:"permanent,omitempty" desc:"When operation='delete', permanently purge instead of moving to Recycle Bin"`
-		Mode      string  `json:"mode,omitempty" enum:"apply,dry_run" desc:"Execution mode (default 'apply')"`
+		Operation       string  `json:"operation" enum:"ensure,update,move,delete" desc:"Group operation ('ensure' creates missing folders recursively)"`
+		Path            string  `json:"path" desc:"Group slash path (e.g. 'tokens/stripe.com/prod')"`
+		NewPath         string  `json:"new_path,omitempty" desc:"Destination group path for 'update' or 'move'"`
+		Notes           *string `json:"notes,omitempty" desc:"Optional folder description/notes"`
+		Permanent       bool    `json:"permanent,omitempty" desc:"When operation='delete', permanently purge instead of moving to Recycle Bin"`
+		SkipElicitation bool    `json:"skip_elicitation,omitempty" desc:"Skip interactive MCP form confirmation on permanent deletion"`
+		Mode            string  `json:"mode,omitempty" enum:"apply,dry_run" desc:"Execution mode (default 'apply')"`
 	}
 	umcp.RegisterTool(srv, "keepass_manage_group",
 		"Create (ensure), update, move, annotate, or delete KeePass folders.",
 		func(ctx context.Context, args manageGroupArgs) (map[string]any, error) {
 			dryRun := strings.EqualFold(args.Mode, "dry_run")
+			if strings.EqualFold(args.Operation, "delete") && args.Permanent && !dryRun && !args.SkipElicitation && srv.CanElicit(ctx) {
+				ok, err := elicitConfirmation(ctx, srv, fmt.Sprintf("Permanently purge folder %q and all entries inside it? This cannot be undone.", args.Path))
+				if err != nil {
+					return nil, umcp.NewToolError("%s", err.Error())
+				}
+				if !ok {
+					return map[string]any{
+						"status":     "cancelled",
+						"reason":     "User declined permanent folder deletion via MCP form elicitation.",
+						"path":       args.Path,
+						"next_tools": []string{"keepass_list_groups"},
+					}, nil
+				}
+			}
 			grp, err := mgr.ManageGroup(ctx, vault.ManageGroupInput{
 				Operation: args.Operation,
 				Path:      args.Path,
@@ -688,14 +718,33 @@ func registerTools(srv *umcp.Server, mgr *vault.Manager, onMutate func(entryUUID
 
 	// 22. keepass_delete_entry (Destructive)
 	type deleteEntryArgs struct {
-		Target    string `json:"target" desc:"Entry UUID or canonical slash path"`
-		Permanent bool   `json:"permanent,omitempty" desc:"If false (default), moves entry safely to Recycle Bin; if true, purges permanently"`
-		Mode      string `json:"mode,omitempty" enum:"apply,dry_run" desc:"Execution mode (default 'apply')"`
+		Target          string `json:"target" desc:"Entry UUID or canonical slash path"`
+		Permanent       bool   `json:"permanent,omitempty" desc:"If false (default), moves entry safely to Recycle Bin; if true, purges permanently (prompts via form elicitation when supported)"`
+		SkipElicitation bool   `json:"skip_elicitation,omitempty" desc:"Skip interactive MCP form confirmation on permanent deletion"`
+		Mode            string `json:"mode,omitempty" enum:"apply,dry_run" desc:"Execution mode (default 'apply')"`
 	}
 	umcp.RegisterTool(srv, "keepass_delete_entry",
 		"Delete an entry by moving it to the KeePass Recycle Bin (default) or permanently purging it.",
 		func(ctx context.Context, args deleteEntryArgs) (map[string]any, error) {
 			dryRun := strings.EqualFold(args.Mode, "dry_run")
+			if !dryRun && !args.SkipElicitation && srv.CanElicit(ctx) {
+				detail, getErr := mgr.GetEntry(ctx, args.Target, false, false)
+				if getErr == nil && (args.Permanent || detail.InRecycleBin) {
+					ok, err := elicitConfirmation(ctx, srv, fmt.Sprintf("Permanently purge entry %q (%s) from the KeePass vault? This cannot be undone.", detail.Path, detail.UUID))
+					if err != nil {
+						return nil, umcp.NewToolError("%s", err.Error())
+					}
+					if !ok {
+						return map[string]any{
+							"status":     "cancelled",
+							"reason":     "User declined permanent deletion via MCP form elicitation.",
+							"target":     detail.Path,
+							"uuid":       detail.UUID,
+							"next_tools": []string{"keepass_get_entry", "keepass_search"},
+						}, nil
+					}
+				}
+			}
 			res, err := mgr.DeleteEntry(ctx, args.Target, args.Permanent, dryRun)
 			if err != nil {
 				return nil, wrapVaultErr(err)
@@ -704,6 +753,7 @@ func registerTools(srv *umcp.Server, mgr *vault.Manager, onMutate func(entryUUID
 				onMutate(res.UUID)
 			}
 			return map[string]any{
+				"status":     "deleted",
 				"result":     res,
 				"next_tools": []string{"keepass_search", "keepass_vault_info"},
 			}, nil
@@ -735,4 +785,28 @@ func registerTools(srv *umcp.Server, mgr *vault.Manager, onMutate func(entryUUID
 		},
 		umcp.WithToolTitle("Delete Entry Attachment"),
 	)
+}
+
+func elicitConfirmation(ctx context.Context, srv *umcp.Server, prompt string) (bool, error) {
+	schema := map[string]any{
+		"type": "object",
+		"properties": map[string]any{
+			"confirm": map[string]any{
+				"type":        "boolean",
+				"title":       "Confirm irreversible action",
+				"description": prompt,
+				"default":     false,
+			},
+		},
+		"required": []string{"confirm"},
+	}
+	ans, err := srv.Elicit(ctx, prompt, schema, 0)
+	if err != nil {
+		return false, err
+	}
+	if !ans.Accepted() {
+		return false, nil
+	}
+	confirmed, _ := ans.Content["confirm"].(bool)
+	return confirmed, nil
 }

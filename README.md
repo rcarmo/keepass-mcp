@@ -9,7 +9,7 @@ A self-contained [Model Context Protocol (MCP)](https://modelcontextprotocol.io)
 - **Go `umcp` Core (`pkg/umcp`)**:
   - Faithful Go port of `rcarmo/umcp`: MCP revisions `2025-11-25`, `2025-06-18`, `2025-03-26`, and `2024-11-05`.
   - Session-aware **Streamable HTTP** (`POST /mcp`, SSE `GET /mcp` with `Last-Event-ID` bounded event replay and keepalives, `DELETE /mcp`, CORS preflight), legacy HTTP+SSE (`--sse`), and `stdio`.
-  - Reflection-driven JSON Schema generation (`additionalProperties: false`), strict unknown-parameter rejection, lenient stringy-client type coercion, automatic `readOnlyHint` / `destructiveHint` inference, cursor pagination, sanitized logging, and `completion/complete`.
+  - Reflection-driven JSON Schema generation (`additionalProperties: false`), strict unknown-parameter rejection, lenient stringy-client type coercion, automatic `readOnlyHint` / `destructiveHint` inference, cursor pagination, sanitized logging, `completion/complete`, and **form elicitation** (`elicitation/create` on `2025-06-18`+ over both Streamable HTTP SSE and `stdio`, used to confirm irreversible purges or opt-in secret rotations).
   - **Caddy-ready**: `--trust-proxy` honors `X-Forwarded-Proto`, `X-Forwarded-Host`, and `X-Forwarded-For`, disables proxy SSE buffering (`X-Accel-Buffering: no`), and exposes `/healthz`.
 - **Bearer-Unlocked KeePass `.kdbx` Engine (`pkg/vault`)**:
   - Full KDBX **3.1**, **4.0**, and **4.1** support (`AES-256`, `ChaCha20`, `Twofish`, `Argon2d`, `Argon2id`, `AES-KDF`, optional server-held `--key-file`).

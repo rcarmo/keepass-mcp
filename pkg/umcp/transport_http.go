@@ -45,15 +45,16 @@ func (c *HTTPConfig) withDefaults() HTTPConfig {
 }
 
 type httpSession struct {
-	id               string
-	principal        string
-	protocolVersion  string
-	createdAt        time.Time
-	lastSeen         time.Time
-	streamOpen       bool
-	streamQueue      chan []byte
-	streamDisconnect chan struct{}
-	events           *SSEEventStore
+	id                 string
+	principal          string
+	protocolVersion    string
+	createdAt          time.Time
+	lastSeen           time.Time
+	streamOpen         bool
+	streamQueue        chan []byte
+	streamDisconnect   chan struct{}
+	events             *SSEEventStore
+	clientCapabilities map[string]any
 }
 
 type legacySSESession struct {
@@ -111,9 +112,34 @@ func (s *Server) expireHTTPSessionsLocked(now time.Time) {
 		sess := s.httpSessions[sid]
 		delete(s.httpSessions, sid)
 		disconnectStreamLocked(sess)
+		s.cancelAllSessionElicitations(sid)
 		s.subMu.Lock()
 		delete(s.sessionSubscriptions, sid)
 		s.subMu.Unlock()
+	}
+}
+
+func (s *Server) pushStreamableHTTPSessionMessage(sessionID string, payloadText string) bool {
+	now := time.Now()
+	s.httpMu.Lock()
+	defer s.httpMu.Unlock()
+	s.expireHTTPSessionsLocked(now)
+	sess := s.httpSessions[sessionID]
+	if sess == nil || !sess.streamOpen || sess.streamQueue == nil {
+		return false
+	}
+	var encoded []byte
+	if sess.events != nil {
+		encoded = sess.events.Append(payloadText, now)
+	} else {
+		encoded = []byte(fmt.Sprintf("event: message\ndata: %s\n\n", payloadText))
+	}
+	select {
+	case sess.streamQueue <- encoded:
+		return true
+	default:
+		disconnectStreamLocked(sess)
+		return true
 	}
 }
 
@@ -306,7 +332,7 @@ func (s *Server) validateSession(
 	return sid, sess, true
 }
 
-func (s *Server) createSession(w http.ResponseWriter, principal *Principal, protocolVersion string, origin string) (string, bool) {
+func (s *Server) createSession(w http.ResponseWriter, principal *Principal, protocolVersion string, origin string, clientCapabilities map[string]any) (string, bool) {
 	now := time.Now()
 	s.httpMu.Lock()
 	defer s.httpMu.Unlock()
@@ -317,12 +343,13 @@ func (s *Server) createSession(w http.ResponseWriter, principal *Principal, prot
 	}
 	sid := newRandomUUIDv4()
 	s.httpSessions[sid] = &httpSession{
-		id:              sid,
-		principal:       principal.Name,
-		protocolVersion: protocolVersion,
-		createdAt:       now,
-		lastSeen:        now,
-		events:          s.newEventStore(),
+		id:                 sid,
+		principal:          principal.Name,
+		protocolVersion:    protocolVersion,
+		createdAt:          now,
+		lastSeen:           now,
+		events:             s.newEventStore(),
+		clientCapabilities: clientCapabilities,
 	}
 	return sid, true
 }
@@ -509,6 +536,7 @@ func (s *Server) handleStreamableDELETE(w http.ResponseWriter, r *http.Request, 
 	disconnectStreamLocked(sess)
 	s.httpMu.Unlock()
 
+	s.cancelAllSessionElicitations(sid)
 	s.subMu.Lock()
 	delete(s.sessionSubscriptions, sid)
 	s.subMu.Unlock()
@@ -589,6 +617,7 @@ func (s *Server) handleStreamablePOST(w http.ResponseWriter, r *http.Request, ma
 	isClientResponse := !hasMethod && hasID && isValidJSONRPCResponse(reqMap)
 	isNotification := hasMethod && !hasID
 	if isClientResponse {
+		s.resolveElicitation(sessionID, reqMap)
 		writeEmpty(w, http.StatusAccepted, origin, nil)
 		return
 	}
@@ -635,7 +664,11 @@ func (s *Server) handleStreamablePOST(w http.ResponseWriter, r *http.Request, ma
 	if rpcMethod == "initialize" {
 		if resMap, ok := resp["result"].(map[string]any); ok {
 			if neg, ok := resMap["protocolVersion"].(string); ok && IsSupportedProtocolVersion(neg) {
-				createdSID, created := s.createSession(w, principal, neg, origin)
+				var clientCaps map[string]any
+				if pm, ok := reqMap["params"].(map[string]any); ok {
+					clientCaps, _ = pm["capabilities"].(map[string]any)
+				}
+				createdSID, created := s.createSession(w, principal, neg, origin, clientCaps)
 				if !created {
 					return
 				}
@@ -883,7 +916,9 @@ func (s *Server) serveHTTPListener(ctx context.Context, cfg HTTPConfig, handler 
 
 func (s *Server) closeAllSessions() {
 	s.httpMu.Lock()
-	for _, sess := range s.httpSessions {
+	var sids []string
+	for sid, sess := range s.httpSessions {
+		sids = append(sids, sid)
 		disconnectStreamLocked(sess)
 	}
 	s.httpSessions = make(map[string]*httpSession)
@@ -896,6 +931,9 @@ func (s *Server) closeAllSessions() {
 	}
 	s.sseSessions = make(map[string]*legacySSESession)
 	s.httpMu.Unlock()
+	for _, sid := range sids {
+		s.cancelAllSessionElicitations(sid)
+	}
 }
 
 // ==== HTTP Helpers ====

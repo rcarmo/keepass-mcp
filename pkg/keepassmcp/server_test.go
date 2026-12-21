@@ -271,3 +271,149 @@ func TestFullStreamableHTTPCaddyBearerUnlockAgentWorkflowAndWebUI(t *testing.T) 
 		t.Fatal("expected MCP SSE subscriber to receive notifications/resources/updated when Web UI saved an entry")
 	}
 }
+
+func TestPermanentDeleteFormElicitationDeclineAndAccept(t *testing.T) {
+	dir := t.TempDir()
+	kdbxPath := filepath.Join(dir, "elicit.kdbx")
+	bearerToken := "elicit-vault-master-key"
+
+	mgr, err := vault.NewManager(vault.Config{
+		KDBXPath:        kdbxPath,
+		CreateIfMissing: true,
+		CacheTTL:        time.Minute,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := vault.WithToken(context.Background(), bearerToken)
+	if _, err := mgr.Authenticate(ctx, bearerToken); err != nil {
+		t.Fatal(err)
+	}
+	noteText := "Critical entry"
+	_, err = mgr.UpsertEntry(ctx, vault.UpsertEntryInput{
+		Path:  "notes/critical/do-not-lose",
+		Kind:  "note",
+		Notes: &noteText,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	srv, err := New(Options{Vault: mgr, EnableWebUI: false})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts := httptest.NewServer(srv.StreamableHTTPHandler(umcp.HTTPConfig{
+		Host:     "127.0.0.1",
+		Endpoint: "/mcp",
+	}))
+	defer ts.Close()
+
+	// Initialize session declaring elicitation.form capability
+	initReq, _ := http.NewRequest(http.MethodPost, ts.URL+"/mcp", strings.NewReader(`{
+		"jsonrpc":"2.0","id":1,"method":"initialize",
+		"params":{"protocolVersion":"2025-11-25","capabilities":{"elicitation":{"form":{}}}}
+	}`))
+	initReq.Header.Set("Content-Type", "application/json")
+	initReq.Header.Set("Authorization", "Bearer "+bearerToken)
+	initResp, err := http.DefaultClient.Do(initReq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = initResp.Body.Close()
+	sid := initResp.Header.Get("Mcp-Session-Id")
+
+	sseCtx, cancelSSE := context.WithCancel(context.Background())
+	defer cancelSSE()
+	sseReq, _ := http.NewRequestWithContext(sseCtx, http.MethodGet, ts.URL+"/mcp", nil)
+	sseReq.Header.Set("Accept", "text/event-stream")
+	sseReq.Header.Set("Authorization", "Bearer "+bearerToken)
+	sseReq.Header.Set("Mcp-Session-Id", sid)
+	sseReq.Header.Set("MCP-Protocol-Version", "2025-11-25")
+	sseResp, err := http.DefaultClient.Do(sseReq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sseResp.Body.Close()
+
+	// First elicitation -> decline; Second elicitation -> accept with confirm=true
+	attempt := 0
+	go func() {
+		scanner := bufio.NewScanner(sseResp.Body)
+		for scanner.Scan() {
+			line := scanner.Text()
+			if !strings.HasPrefix(line, "data: ") {
+				continue
+			}
+			raw := strings.TrimSpace(strings.TrimPrefix(line, "data: "))
+			if raw == "" {
+				continue
+			}
+			var msg map[string]any
+			if err := json.Unmarshal([]byte(raw), &msg); err != nil || msg["method"] != "elicitation/create" {
+				continue
+			}
+			attempt++
+			var resultBody map[string]any
+			if attempt == 1 {
+				resultBody = map[string]any{"action": "decline"}
+			} else {
+				resultBody = map[string]any{"action": "accept", "content": map[string]any{"confirm": true}}
+			}
+			reply, _ := json.Marshal(map[string]any{
+				"jsonrpc": "2.0",
+				"id":      msg["id"],
+				"result":  resultBody,
+			})
+			ansReq, _ := http.NewRequest(http.MethodPost, ts.URL+"/mcp", strings.NewReader(string(reply)))
+			ansReq.Header.Set("Content-Type", "application/json")
+			ansReq.Header.Set("Authorization", "Bearer "+bearerToken)
+			ansReq.Header.Set("Mcp-Session-Id", sid)
+			ansReq.Header.Set("MCP-Protocol-Version", "2025-11-25")
+			r, err := http.DefaultClient.Do(ansReq)
+			if err == nil {
+				_ = r.Body.Close()
+			}
+		}
+	}()
+
+	time.Sleep(30 * time.Millisecond)
+
+	callDelete := func(id int) map[string]any {
+		req, _ := http.NewRequest(http.MethodPost, ts.URL+"/mcp", strings.NewReader(`{
+			"jsonrpc":"2.0","id":2,"method":"tools/call",
+			"params":{"name":"keepass_delete_entry","arguments":{"target":"notes/critical/do-not-lose","permanent":true}}
+		}`))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Authorization", "Bearer "+bearerToken)
+		req.Header.Set("Mcp-Session-Id", sid)
+		req.Header.Set("MCP-Protocol-Version", "2025-11-25")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		var parsed map[string]any
+		_ = json.Unmarshal(body, &parsed)
+		return parsed["result"].(map[string]any)["structuredContent"].(map[string]any)
+	}
+
+	// 1. User declines -> cancelled, entry still exists!
+	res1 := callDelete(2)
+	if res1["status"] != "cancelled" {
+		t.Fatalf("expected status=cancelled when user declines elicitation, got %#v", res1)
+	}
+	if _, err := mgr.GetEntry(ctx, "notes/critical/do-not-lose", false, false); err != nil {
+		t.Fatalf("entry should NOT have been deleted after decline: %v", err)
+	}
+
+	// 2. User accepts -> permanently deleted!
+	res2 := callDelete(3)
+	if res2["status"] != "deleted" {
+		t.Fatalf("expected status=deleted when user accepts elicitation, got %#v", res2)
+	}
+	if _, err := mgr.GetEntry(ctx, "notes/critical/do-not-lose", false, false); err == nil {
+		t.Fatal("entry should have been permanently purged after accept")
+	}
+}
