@@ -110,6 +110,8 @@ var SpecializedToolClasses = map[string][]string{
 	},
 	"attachments": {
 		"keepass_list_attachments",
+		"keepass_upload_attachment",
+		"keepass_download_attachment",
 		"keepass_get_attachment",
 		"keepass_put_attachment",
 		"keepass_delete_attachment",
@@ -251,6 +253,20 @@ var workflowTable = map[string]WorkflowPlan{
 			"Prefer keepass_delete_entry(permanent=false) so retired items move to the Recycle Bin instead of permanent deletion.",
 		},
 	},
+	"manage_attachments": {
+		Goal:    "manage_attachments",
+		Summary: "Attach, download, inspect, or remove binary files (.pem, .p12, keyfiles, recovery kits) on a KeePass entry.",
+		Recommended: []RecommendedStep{
+			{Tool: "keepass_list_attachments", Why: "Inspect existing attachment filenames, byte sizes, and SHA-256 digests without loading bytes."},
+			{Tool: "keepass_upload_attachment", Why: "On MCP 2026-07-28 HTTP with io.modelcontextprotocol/files, attach binary files out-of-band without placing bytes in model context."},
+			{Tool: "keepass_download_attachment", Why: "On MCP 2026-07-28 HTTP with io.modelcontextprotocol/files, materialize attachments out-of-band via _meta.downloads."},
+			{Tool: "keepass_delete_attachment", Why: "Remove obsolete attachments while preserving previous state in KeePass Entry.Histories."},
+		},
+		Fallbacks:    []string{"keepass_put_attachment", "keepass_get_attachment"},
+		WatchFor:     []string{"On MCP 2024-11-05..2025-11-25 or stdio, use keepass_put_attachment and keepass_get_attachment (Base64)."},
+		NextStep:     "Call keepass_list_attachments(target=...) first to check existing filenames and digests.",
+		RelatedTools: []string{"keepass_store_key", "keepass_get_entry"},
+	},
 }
 
 var goalAliases = map[string]string{
@@ -293,6 +309,12 @@ var goalAliases = map[string]string{
 	"cleanup":           "organize_and_audit",
 	"namespace":         "organize_and_audit",
 	"expired":           "organize_and_audit",
+	"attachment":        "manage_attachments",
+	"attachments":       "manage_attachments",
+	"upload":            "manage_attachments",
+	"download":          "manage_attachments",
+	"file":              "manage_attachments",
+	"files":             "manage_attachments",
 }
 
 var taskKeywords = []struct {
@@ -300,6 +322,7 @@ var taskKeywords = []struct {
 	words []string
 }{
 	{"get_2fa_code", []string{"otp", "totp", "2fa", "mfa", "authenticator", "six", "digit", "code"}},
+	{"manage_attachments", []string{"attachment", "attachments", "upload", "download", "binary", "p12", "pfx", "keyfile"}},
 	{"manage_ssh_key", []string{"ssh", "ed25519", "rsa", "public", "private", "authorized_keys", "fingerprint", "tls", "cert", "certificate", "pem", "gpg", "age"}},
 	{"store_service_token", []string{"token", "api", "pat", "bearer", "oauth", "webhook", "scope", "scopes", "service"}},
 	{"rotate_credential", []string{"rotate", "rotation", "roll", "renew", "replace", "change"}},
@@ -682,7 +705,7 @@ const keysAndCertsMarkdown = `# SSH Keys, GPG/Age Keys & TLS Certificates Guidel
 - **Custom Field ` + "`private_key`" + `**: PEM / OpenSSH private key (` + "`Protected=true`" + `).
 - **Custom Field ` + "`public_key`" + `**: OpenSSH ` + "`authorized_keys`" + ` line or PEM public key (` + "`Protected=false`" + ` so ` + "`keepass_inspect_key`" + ` and metadata reads never touch private material).
 - **Custom Field ` + "`fingerprint`" + `**: ` + "`SHA256:...`" + ` key fingerprint (` + "`Protected=false`" + `).
-- **Binary Attachments**: Optionally attach ` + "`id_ed25519`" + ` and ` + "`id_ed25519.pub`" + ` (compatible with KeePassXC SSH Agent integration).
+- **Binary Attachments**: Optionally attach ` + "`id_ed25519`" + ` and ` + "`id_ed25519.pub`" + ` (compatible with KeePassXC SSH Agent integration). On MCP ` + "`2026-07-28`" + ` Streamable HTTP with ` + "`io.modelcontextprotocol/files`" + `, use ` + "`keepass_upload_attachment`" + ` / ` + "`keepass_download_attachment`" + ` to transfer ` + "`.p12`" + `/` + "`.pem`" + `/keyfiles out-of-band without placing bytes in LLM context, and ` + "`keepass_delete_attachment`" + ` to remove obsolete binaries.
 `
 
 const otpMarkdown = `# TOTP / OTP & MFA Recovery Guidelines

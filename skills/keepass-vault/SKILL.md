@@ -51,4 +51,8 @@ Store every item at `<namespace>/<provider-or-system>/[<env>/]<concise-title>` u
 - **Rotate in place**: Use `keepass_rotate_secret(target=..., generate=true, rotation_note=...)`. Previous secrets are automatically preserved in KeePass `History` (`history_index=0`) for instant rollback if an upstream update fails.
 - **Rehearse risky changes**: Pass `mode="dry_run"` to `keepass_upsert_entry`, `keepass_move_entry`, `keepass_annotate_entry`, or `keepass_delete_entry` before applying batch changes.
 - **Soft delete by default**: Use `keepass_delete_entry(target, permanent=false)` so retired items move to the KeePass Recycle Bin.
+- **Attachments (out-of-band first)**:
+  - Inspect attachment names/digests first via `keepass_list_attachments(target)`.
+  - On MCP `2026-07-28` Streamable HTTP with `io.modelcontextprotocol/files`, prefer **`keepass_upload_attachment`** and **`keepass_download_attachment`** so binary bytes transfer out-of-band and never enter model context; fall back to `keepass_put_attachment` / `keepass_get_attachment` (Base64) on older revisions or `stdio`.
+  - Remove obsolete binaries with **`keepass_delete_attachment(target, name)`** (previous state is automatically preserved in KeePass `History`).
 - **Verify**: Run `keepass_audit()` after organizing or importing items to verify zero `UNPROTECTED_SECRET_FIELD`, `ROOT_LEVEL_ENTRY`, or `MISSING_LIFECYCLE_POLICY` findings.

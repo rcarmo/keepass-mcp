@@ -81,3 +81,17 @@ Allowed `<env>` values: `prod`, `staging`, `dev`, `personal`, `homelab`.
   Machine-updated operational notes.
   ```
 - Protected Custom Fields (`Protected=true`): `recovery_codes`, `seed_phrase`, `license_key`, `pin`, `psk`.
+
+---
+
+## 3. Binary Attachments (`io.modelcontextprotocol/files` & Fallbacks)
+
+- **Preferred (MCP `2026-07-28` Streamable HTTP + `io.modelcontextprotocol/files`)**:
+  - **Add / replace**: `keepass_upload_attachment(target, idempotency_key, overwrite, file)` — 3-step out-of-band HTTP upload (`POST /mcp/files/upload`) verified by exact byte size + `SHA-256` digest without placing file bytes in LLM context.
+  - **Download**: `keepass_download_attachment(target, name)` — returns metadata in `structuredContent` and an authenticated `GET /mcp/files/download` descriptor in `_meta["io.modelcontextprotocol/files"].downloads`.
+- **Fallback (MCP `2024-11-05`–`2025-11-25` or `stdio`)**:
+  - `keepass_put_attachment(target, name, content_base64 | text, overwrite)` and `keepass_get_attachment(target, name)`.
+- **Inspect & Delete (all revisions)**:
+  - `keepass_list_attachments(target)` — metadata + `SHA-256` only.
+  - `keepass_delete_attachment(target, name)` — snapshots `Entry.Histories` before deleting.
+

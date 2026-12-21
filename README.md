@@ -9,8 +9,8 @@ A self-contained [Model Context Protocol (MCP)](https://modelcontextprotocol.io)
 ## ✨ Features
 
 - **Go `umcp` Core (`pkg/umcp`)**:
-  - Faithful Go port of `rcarmo/umcp`: MCP revisions `2025-11-25`, `2025-06-18`, `2025-03-26`, and `2024-11-05`.
-  - Session-aware **Streamable HTTP** (`POST /mcp`, SSE `GET /mcp` with `Last-Event-ID` bounded event replay and keepalives, `DELETE /mcp`, CORS preflight), legacy HTTP+SSE (`--sse`), and `stdio`.
+  - Faithful Go port of `rcarmo/umcp`: MCP revisions `2025-11-25`, `2025-06-18`, `2025-03-26`, and `2024-11-05`, plus stateless `2026-07-28` Streamable HTTP for experimental **`io.modelcontextprotocol/files`** out-of-band attachment transfer ([`docs/MCP_FILES.md`](docs/MCP_FILES.md)).
+  - Session-aware **Streamable HTTP** (`POST /mcp`, SSE `GET /mcp` with `Last-Event-ID` bounded event replay and keepalives, `DELETE /mcp`, `/mcp/files/upload` & `/mcp/files/download`, CORS preflight), legacy HTTP+SSE (`--sse`), and `stdio`.
   - Reflection-driven JSON Schema generation (`additionalProperties: false`), strict unknown-parameter rejection, lenient stringy-client type coercion, automatic `readOnlyHint` / `destructiveHint` inference, cursor pagination, sanitized logging, `completion/complete`, and **form elicitation** (`elicitation/create` on `2025-06-18`+ over both Streamable HTTP SSE and `stdio`, used to confirm irreversible purges or opt-in secret rotations).
   - **Caddy-ready**: `--trust-proxy` honors `X-Forwarded-Proto`, `X-Forwarded-Host`, and `X-Forwarded-For`, disables proxy SSE buffering (`X-Accel-Buffering: no`), and exposes `/healthz`.
 - **Bearer-Unlocked KeePass `.kdbx` Engine (`pkg/vault`)**:
@@ -28,7 +28,7 @@ A self-contained [Model Context Protocol (MCP)](https://modelcontextprotocol.io)
   - Bundled and type-checked with **Bun 1.5**, embedded directly into the Go binary via `//go:embed`.
   - `/login` unlocks the vault with the Bearer token into an encrypted `HttpOnly; SameSite=Strict` session cookie.
   - Fluent 2 UX design ([`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md)) aligned with Microsoft Fluent 2 for Web and `rcarmo/ms-durable`: calm neutral surface hierarchy, crisp inline SVG iconography, automatic OS **light/dark** system colors (`prefers-color-scheme`) plus manual theme switcher, forced-colours & coarse-pointer support, and native system font CSS.
-  - Instant **Typeahead Find** (`/` or `Ctrl/Cmd+K`, plus direct type-to-find from anywhere in view mode with highlighted substring matches and arrow-key navigation), folder/tag browsing, create/edit/tweak, inline CSPRNG generator, custom fields, attachments, revision history, vault audit, and a dedicated **`<OtpQrCode />` Preact SVG component** for live TOTP codes + scannable `otpauth://` QR codes.
+  - Instant **Typeahead Find** (`/` or `Ctrl/Cmd+K`, inline `Tab`/`→` ghost completion, and synchronous vault-wide ranking directly in the unified results list with live inspector selection), folder/tag browsing, create/edit/tweak, inline CSPRNG generator, custom fields, attachments, revision history, vault audit, and a dedicated **`<OtpQrCode />` Preact SVG component** for live TOTP codes + scannable `otpauth://` QR codes.
 
 ---
 
@@ -156,6 +156,14 @@ See [`deploy/Caddyfile`](deploy/Caddyfile) and [`deploy/keepass-mcp.service`](de
 - `keepass://vault/summary`
 - `keepass://vault/group/{path+}`
 - `keepass://vault/entry/{target+}`
+
+### Attachment Transfer (`io.modelcontextprotocol/files` & Fallbacks)
+
+- **MCP `2026-07-28` Streamable HTTP ([`docs/MCP_FILES.md`](docs/MCP_FILES.md))**: Clients declaring `extensions["io.modelcontextprotocol/files"]` attach and fetch binary files **out-of-band** without placing raw bytes in LLM context:
+  - **Add / replace**: `keepass_upload_attachment` (`resultType: "upload_required"` -> `POST /mcp/files/upload` -> `requestState` confirmation)
+  - **Download**: `keepass_download_attachment` (`_meta["io.modelcontextprotocol/files"].downloads` -> `GET /mcp/files/download`)
+  - **Remove**: `keepass_delete_attachment` (snapshots `Entry.Histories` before deleting)
+- **Legacy MCP (`2024-11-05`–`2025-11-25`) & `stdio`**: Use `keepass_list_attachments`, `keepass_put_attachment` (Base64), `keepass_get_attachment`, and `keepass_delete_attachment`.
 
 ### Agent Skill
 
