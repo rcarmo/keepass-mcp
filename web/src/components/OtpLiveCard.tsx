@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import { api, type OTPCodeResult } from "../api";
+import { api, copyToClipboard, type OTPCodeResult } from "../api";
 import { OtpQrCode } from "./OtpQrCode";
 
 interface OtpLiveCardProps {
@@ -68,7 +68,7 @@ export function OtpLiveCard({ uuid, onToast }: OtpLiveCardProps) {
 
   const copyCode = async () => {
     if (!otp) return;
-    await navigator.clipboard.writeText(otp.code);
+    await copyToClipboard(otp.code);
     onToast("Copied TOTP code");
   };
 

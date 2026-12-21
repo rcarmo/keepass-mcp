@@ -1,5 +1,6 @@
 import { useMemo, useState } from "preact/hooks";
 import { encode } from "uqr";
+import { copyToClipboard } from "../api";
 
 export interface OtpQrCodeProps {
   /** Full otpauth://totp/... URI or raw Base32 secret */
@@ -85,7 +86,7 @@ export function OtpQrCode({
   }
 
   const copyUri = async () => {
-    await navigator.clipboard.writeText(normalizedUri);
+    await copyToClipboard(normalizedUri);
     onCopy?.("Copied otpauth:// URI");
   };
 

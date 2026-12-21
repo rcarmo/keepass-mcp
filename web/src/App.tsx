@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import {
   api,
+  copyToClipboard,
   UnauthorizedError,
   type AuditReport,
   type EntryDetail,
@@ -244,7 +245,7 @@ export function App() {
     if (!detail) return;
     try {
       const res = await api.getSecret(detail.uuid, field, historyIdx);
-      await navigator.clipboard.writeText(res.value);
+      await copyToClipboard(res.value);
       showToast(`Copied ${label}`);
     } catch (e: any) {
       showToast(e?.message || "Failed to copy");
@@ -772,7 +773,7 @@ export function App() {
                       type="button"
                       class="f-btn f-btn-sm"
                       onClick={async () => {
-                        await navigator.clipboard.writeText(detail.username);
+                        await copyToClipboard(detail.username);
                         showToast("Copied username");
                       }}
                     >
@@ -827,7 +828,7 @@ export function App() {
                         type="button"
                         class="f-btn f-btn-sm"
                         onClick={async () => {
-                          await navigator.clipboard.writeText(detail.url);
+                          await copyToClipboard(detail.url);
                           showToast("Copied URL");
                         }}
                       >
@@ -846,7 +847,7 @@ export function App() {
                     type="button"
                     class="f-btn f-btn-sm f-btn-subtle"
                     onClick={async () => {
-                      await navigator.clipboard.writeText(detail.uuid);
+                      await copyToClipboard(detail.uuid);
                       showToast("Copied UUID");
                     }}
                   >
@@ -883,7 +884,7 @@ export function App() {
                           type="button"
                           class="f-btn f-btn-sm"
                           onClick={async () => {
-                            await navigator.clipboard.writeText(keyInspection.fingerprint_sha256!);
+                            await copyToClipboard(keyInspection.fingerprint_sha256!);
                             showToast("Copied fingerprint");
                           }}
                         >
@@ -903,7 +904,7 @@ export function App() {
                           type="button"
                           class="f-btn f-btn-sm"
                           onClick={async () => {
-                            await navigator.clipboard.writeText(keyInspection.public_key!);
+                            await copyToClipboard(keyInspection.public_key!);
                             showToast("Copied public key");
                           }}
                         >
