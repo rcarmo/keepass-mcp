@@ -387,7 +387,7 @@ export function TypeaheadSearch({
 
         <input
           ref={inputRef}
-          class="f-input typeahead-input"
+          class="typeahead-input"
           type="text"
           autocomplete="off"
           autocapitalize="off"
@@ -457,7 +457,7 @@ export function TypeaheadSearch({
                     <span class="typeahead-option-title">
                       <KindFluentIcon kind={item.kind} size={14} /> {highlightMatches(item.title, query)}
                     </span>
-                    {item.has_otp && <span class="f-badge f-badge-brand">2FA</span>}
+                    {item.has_otp && <span class="meta-tag ok">2FA</span>}
                   </div>
                   <div class="typeahead-option-sub mono">
                     {item.username ? (
@@ -472,9 +472,9 @@ export function TypeaheadSearch({
             })
           )}
           <div class="typeahead-footer">
-            <span>⇥ tab complete</span>
+            <span>Tab complete</span>
             <span>↑↓ preview</span>
-            <span>↵ open</span>
+            <span>Enter open</span>
           </div>
         </div>
       )}

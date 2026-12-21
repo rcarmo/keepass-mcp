@@ -1,5 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { api, copyToClipboard, type OTPCodeResult } from "../api";
+import { FluentAlertIcon } from "./Icons";
 import { OtpQrCode } from "./OtpQrCode";
 
 interface OtpLiveCardProps {
@@ -41,7 +42,7 @@ export function OtpLiveCard({ uuid, onToast }: OtpLiveCardProps) {
   useEffect(() => {
     setShowQr(false);
     setQrUri("");
-    loadOtp(false);
+    void loadOtp(false);
   }, [uuid]);
 
   useEffect(() => {
@@ -74,9 +75,12 @@ export function OtpLiveCard({ uuid, onToast }: OtpLiveCardProps) {
 
   if (err) {
     return (
-      <div class="f-card">
-        <div class="alert-box alert-danger">OTP Error: {err}</div>
-      </div>
+      <section class="section">
+        <div class="notice bad" role="alert">
+          <FluentAlertIcon size={16} />
+          <span class="notice-body">OTP error: {err}</span>
+        </div>
+      </section>
     );
   }
 
@@ -88,48 +92,47 @@ export function OtpLiveCard({ uuid, onToast }: OtpLiveCardProps) {
   const pct = Math.max(0, Math.min(100, (remaining / period) * 100));
 
   return (
-    <div class="f-card">
-      <div class="f-card-header" style={{ marginBottom: "8px" }}>
-        <div>
-          <h3 class="f-card-title">One-Time Password (TOTP)</h3>
-          <span class="form-hint">
-            {otp.algorithm} · {otp.digits} digits · {period}s window
-          </span>
-        </div>
-        <span class={`f-badge ${remaining <= 5 ? "f-badge-warning" : "f-badge-brand"}`}>
-          {remaining}s left
+    <section class="section" aria-labelledby="otp-section-heading">
+      <div class="section-head">
+        <h3 id="otp-section-heading">One-time password</h3>
+        <span class="form-hint">
+          {otp.algorithm} · {otp.digits} digits · {remaining}s remaining
         </span>
       </div>
 
-      <div class="otp-live-row">
-        <div class="otp-digits" onClick={copyCode} style={{ cursor: "pointer" }} title="Click to copy">
-          {formatOtpCode(otp.code)}
+      <div class="otp-block">
+        <div class="otp-live-row">
+          <div class="otp-digits mono" onClick={copyCode} title="Click to copy code">
+            {formatOtpCode(otp.code)}
+          </div>
+          <div style={{ display: "flex", gap: "0.4rem" }}>
+            <button type="button" class="primary sm" onClick={copyCode}>
+              Copy code
+            </button>
+            <button
+              type="button"
+              class="quiet sm"
+              aria-expanded={showQr}
+              onClick={toggleQr}
+            >
+              {showQr ? "Hide QR code" : "QR code"}
+            </button>
+          </div>
         </div>
-        <div style={{ display: "flex", gap: "8px" }}>
-          <button type="button" class="f-btn f-btn-primary" onClick={copyCode}>
-            Copy Code
-          </button>
-          <button type="button" class="f-btn" onClick={toggleQr}>
-            {showQr ? "Hide QR Code" : "QR Code"}
-          </button>
+
+        <div class="meter" role="progressbar" aria-valuemin={0} aria-valuemax={period} aria-valuenow={remaining}>
+          <i class={remaining <= 5 ? "expiring" : ""} style={{ width: `${pct}%` }} />
         </div>
-      </div>
 
-      <div class="otp-progress-track">
-        <div
-          class={`otp-progress-fill ${remaining <= 5 ? "expiring" : ""}`}
-          style={{ width: `${pct}%` }}
-        />
+        {showQr && qrUri && (
+          <OtpQrCode
+            uriOrSecret={qrUri}
+            issuer={otp.issuer}
+            account={otp.account}
+            onCopy={onToast}
+          />
+        )}
       </div>
-
-      {showQr && qrUri && (
-        <OtpQrCode
-          uriOrSecret={qrUri}
-          issuer={otp.issuer}
-          account={otp.account}
-          onCopy={onToast}
-        />
-      )}
-    </div>
+    </section>
   );
 }

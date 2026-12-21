@@ -1,5 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { api, type EntryDetail } from "../api";
+import { FluentAlertIcon } from "./Icons";
 import { OtpQrCode } from "./OtpQrCode";
 
 interface EditableCustomField {
@@ -77,7 +78,6 @@ export function EntryEditor({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  // When editing an existing entry, load its unredacted secrets & otpauth URI so edits preserve everything cleanly!
   useEffect(() => {
     if (!initial?.uuid) {
       setOtpLoaded(true);
@@ -212,38 +212,40 @@ export function EntryEditor({
   };
 
   return (
-    <form class="detail-container" onSubmit={handleSave}>
-      <div class="f-card">
-        <div class="f-card-header">
-          <div>
-            <h2 class="detail-hero-title" style={{ margin: 0 }}>
-              {isEdit ? `Edit: ${initial?.title}` : "New Vault Entry"}
-            </h2>
-            <div class="detail-breadcrumb">
-              {(groupPath.trim().replace(/^\/+|\/+$/g, "") || "(root)") + "/" + (title.trim() || "untitled")}
-            </div>
-          </div>
-          <div style={{ display: "flex", gap: "8px" }}>
-            <button type="button" class="f-btn" onClick={onCancel} disabled={saving}>
-              Cancel
-            </button>
-            <button type="submit" class="f-btn f-btn-primary" disabled={saving}>
-              {saving ? "Saving…" : "Save Entry"}
-            </button>
+    <form class="content" onSubmit={handleSave}>
+      <div class="entry-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "1rem" }}>
+        <div>
+          <h2 class="entry-heading" style={{ margin: 0 }}>
+            {isEdit ? `Edit ${initial?.title}` : "New entry"}
+          </h2>
+          <div class="mono muted" style={{ fontSize: "12px" }}>
+            {(groupPath.trim().replace(/^\/+|\/+$/g, "") || "(root)") + "/" + (title.trim() || "untitled")}
           </div>
         </div>
+        <div style={{ display: "flex", gap: "0.4rem" }}>
+          <button type="button" class="quiet" onClick={onCancel} disabled={saving}>
+            Cancel
+          </button>
+          <button type="submit" class="primary" disabled={saving || !title.trim()}>
+            {saving ? "Saving…" : "Save"}
+          </button>
+        </div>
+      </div>
 
-        {error && (
-          <div class="alert-box alert-danger" style={{ marginBottom: "14px" }}>
-            {error}
-          </div>
-        )}
+      {error && (
+        <div class="notice bad" role="alert">
+          <FluentAlertIcon size={16} />
+          <span class="notice-body">{error}</span>
+        </div>
+      )}
 
+      <section class="section">
         <div class="form-grid-2">
           <div class="form-field">
-            <label>Group / Namespace Path</label>
+            <label for="f-group-path">Namespace path</label>
             <input
-              class="f-input mono"
+              id="f-group-path"
+              class="mono"
               list="existing-group-paths"
               value={groupPath}
               onInput={(e) => setGroupPath((e.target as HTMLInputElement).value)}
@@ -259,7 +261,7 @@ export function EntryEditor({
                 <button
                   key={tpl.label}
                   type="button"
-                  class="tag-chip"
+                  class="tag-btn"
                   onClick={() => {
                     setGroupPath(tpl.path);
                     setKind(tpl.kind);
@@ -272,135 +274,133 @@ export function EntryEditor({
           </div>
 
           <div class="form-field">
-            <label>Item Kind</label>
+            <label for="f-kind">Item kind</label>
             <select
-              class="f-select"
+              id="f-kind"
               value={kind}
               onChange={(e) => setKind((e.target as HTMLSelectElement).value)}
             >
-              <option value="login">Login (Username &amp; Password)</option>
-              <option value="service_token">Service Token / PAT / OAuth</option>
-              <option value="api_key">API Key</option>
-              <option value="database">Database / Infrastructure</option>
-              <option value="ssh_key">SSH Key</option>
-              <option value="tls_cert">TLS Certificate</option>
-              <option value="note">Secure Note</option>
+              <option value="login">Login (username and password)</option>
+              <option value="service_token">Service token / PAT / OAuth</option>
+              <option value="api_key">API key</option>
+              <option value="database">Database / infrastructure</option>
+              <option value="ssh_key">SSH key</option>
+              <option value="tls_cert">TLS certificate</option>
+              <option value="note">Secure note</option>
             </select>
-            <span class="form-hint">Stored as <code>mcp.kind</code> for agent routing &amp; hygiene checks.</span>
+            <span class="form-hint">Stored in <code>mcp.kind</code> for agent routing and hygiene checks.</span>
           </div>
         </div>
 
         <div class="form-grid-2">
           <div class="form-field">
-            <label>Title (Role / Account / Purpose)</label>
+            <label for="f-title">Title</label>
             <input
-              class="f-input"
+              id="f-title"
               value={title}
               onInput={(e) => setTitle((e.target as HTMLInputElement).value)}
-              placeholder="e.g. personal, prod-deploy, billing-admin"
+              placeholder="personal, prod-deploy, billing-admin"
               required
             />
           </div>
 
           <div class="form-field">
-            <label>
+            <label for="f-username">
               {kind === "service_token" || kind === "api_key"
-                ? "Principal / Key ID / Token Prefix"
-                : "Username / Login Identifier"}
+                ? "Principal / key ID"
+                : "Username"}
             </label>
             <input
-              class="f-input mono"
+              id="f-username"
+              class="mono"
               value={username}
               onInput={(e) => setUsername((e.target as HTMLInputElement).value)}
               placeholder={
-                kind === "service_token" ? "e.g. client_id or ghp_...8f2a" : "user@example.com"
+                kind === "service_token" ? "client_id or ghp_...8f2a" : "user@example.com"
               }
             />
           </div>
         </div>
 
         <div class="form-field">
-          <label>Password / Primary Secret</label>
-          <div style={{ display: "flex", gap: "6px" }}>
+          <label for="f-password">Password / primary secret</label>
+          <div style={{ display: "flex", gap: "0.4rem" }}>
             <input
-              class="f-input mono"
+              id="f-password"
+              class="mono"
               type={(showPassword ? "text" : "password") as any}
               value={password}
               onInput={(e) => setPassword((e.target as HTMLInputElement).value)}
-              placeholder="Protected in KDBX stream cipher…"
+              placeholder="Encrypted in KDBX protected stream"
             />
             <button
               type="button"
-              class="f-btn"
+              class="quiet"
               onClick={() => setShowPassword((v) => !v)}
             >
               {showPassword ? "Hide" : "Reveal"}
             </button>
             <button
               type="button"
-              class="f-btn"
+              class="quiet"
+              aria-expanded={genOpen}
               onClick={() => setGenOpen((v) => !v)}
             >
-              Generate ▾
+              Generate
             </button>
           </div>
 
           {genOpen && (
-            <div
-              class="field-value-box"
-              style={{ marginTop: "6px", flexWrap: "wrap", padding: "10px 12px" }}
-            >
-              <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
-                <select
-                  class="f-select"
-                  style={{ width: "auto" }}
-                  value={genKind}
-                  onChange={(e) => setGenKind((e.target as HTMLSelectElement).value as any)}
-                >
-                  <option value="password">Random Password</option>
-                  <option value="passphrase">Word Passphrase</option>
-                  <option value="token">256-bit API Token</option>
-                </select>
+            <div class="gen-bar">
+              <select
+                style={{ width: "auto" }}
+                value={genKind}
+                onChange={(e) => setGenKind((e.target as HTMLSelectElement).value as any)}
+              >
+                <option value="password">Random password</option>
+                <option value="passphrase">Word passphrase</option>
+                <option value="token">256-bit API token</option>
+              </select>
 
-                {genKind === "password" && (
-                  <label style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "12px" }}>
-                    Length ({genLen}):
-                    <input
-                      type="range"
-                      min="14"
-                      max="64"
-                      value={genLen}
-                      onInput={(e) => setGenLen(Number((e.target as HTMLInputElement).value))}
-                    />
-                  </label>
-                )}
+              {genKind === "password" && (
+                <label style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "12px" }}>
+                  Length ({genLen})
+                  <input
+                    type="range"
+                    min="14"
+                    max="64"
+                    value={genLen}
+                    onInput={(e) => setGenLen(Number((e.target as HTMLInputElement).value))}
+                  />
+                </label>
+              )}
 
-                {genKind === "passphrase" && (
-                  <label style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "12px" }}>
-                    Words ({genWords}):
-                    <input
-                      type="range"
-                      min="4"
-                      max="12"
-                      value={genWords}
-                      onInput={(e) => setGenWords(Number((e.target as HTMLInputElement).value))}
-                    />
-                  </label>
-                )}
+              {genKind === "passphrase" && (
+                <label style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "12px" }}>
+                  Words ({genWords})
+                  <input
+                    type="range"
+                    min="4"
+                    max="12"
+                    value={genWords}
+                    onInput={(e) => setGenWords(Number((e.target as HTMLInputElement).value))}
+                  />
+                </label>
+              )}
 
-                <button type="button" class="f-btn f-btn-primary f-btn-sm" onClick={runGenerator}>
-                  Fill CSPRNG Secret
-                </button>
-              </div>
+              <button type="button" class="primary sm" onClick={runGenerator}>
+                Fill secret
+              </button>
             </div>
           )}
         </div>
 
         <div class="form-grid-2">
           <div class="form-field">
-            <label>URL / Endpoint</label>
+            <label for="f-url">URL / endpoint</label>
             <input
-              class="f-input mono"
+              id="f-url"
+              class="mono"
               value={url}
               onInput={(e) => setUrl((e.target as HTMLInputElement).value)}
               placeholder="https://example.com/login"
@@ -408,16 +408,16 @@ export function EntryEditor({
           </div>
 
           <div class="form-field">
-            <label>Expiration Date (optional)</label>
-            <div style={{ display: "flex", gap: "6px" }}>
+            <label for="f-expires">Expiration date</label>
+            <div style={{ display: "flex", gap: "0.4rem" }}>
               <input
-                class="f-input"
+                id="f-expires"
                 type="date"
                 value={expiresDate}
                 onInput={(e) => setExpiresDate((e.target as HTMLInputElement).value)}
               />
               {expiresDate && (
-                <button type="button" class="f-btn" onClick={() => setExpiresDate("")}>
+                <button type="button" class="quiet" onClick={() => setExpiresDate("")}>
                   Clear
                 </button>
               )}
@@ -426,36 +426,29 @@ export function EntryEditor({
         </div>
 
         <div class="form-field">
-          <label>Tags (comma-separated)</label>
+          <label for="f-tags">Tags (comma-separated)</label>
           <input
-            class="f-input"
+            id="f-tags"
             value={tagsText}
             onInput={(e) => setTagsText((e.target as HTMLInputElement).value)}
             placeholder="prod, service-token, auto-rotated"
           />
         </div>
-      </div>
+      </section>
 
-      {/* OTP / TOTP Configuration + Live QR Preview */}
-      <div class="f-card">
-        <div class="f-card-header" style={{ marginBottom: "8px" }}>
-          <div>
-            <h3 class="f-card-title">TOTP / 2FA Token &amp; QR Enrollment</h3>
-            <span class="form-hint">
-              Paste a Base32 seed or <code>otpauth://totp/...</code> URI (leave empty to clear).
-            </span>
-          </div>
+      <section class="section">
+        <div class="section-head">
+          <h3>One-time password (TOTP)</h3>
+          <span class="form-hint">Base32 seed or otpauth://totp/… URI</span>
         </div>
-
-        <div class="form-field" style={{ marginBottom: otpInput.trim() ? "8px" : "0" }}>
+        <div class="form-field">
           <input
-            class="f-input mono"
+            class="mono"
             value={otpInput}
             onInput={(e) => setOtpInput((e.target as HTMLInputElement).value)}
-            placeholder="JBSWY3DPEHPK3PXP or otpauth://totp/Issuer:Account?secret=..."
+            placeholder="JBSWY3DPEHPK3PXP or otpauth://totp/Issuer:Account?secret=…"
           />
         </div>
-
         {otpInput.trim() && (
           <OtpQrCode
             uriOrSecret={otpInput}
@@ -464,41 +457,33 @@ export function EntryEditor({
             onCopy={onToast}
           />
         )}
-      </div>
+      </section>
 
-      {/* Custom Fields & mcp.* Annotations */}
-      <div class="f-card">
-        <div class="f-card-header">
-          <div>
-            <h3 class="f-card-title">Custom Fields &amp; Annotations</h3>
-            <span class="form-hint">
-              Add protected extra secrets (e.g. <code>recovery_codes</code>, <code>webhook_secret</code>) or <code>mcp.*</code> metadata.
-            </span>
-          </div>
-          <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
-            <button type="button" class="f-btn f-btn-sm" onClick={() => addCustomField("mcp.scopes", false)}>
+      <section class="section">
+        <div class="section-head">
+          <h3>Custom fields and annotations</h3>
+          <div style={{ display: "flex", gap: "0.35rem", flexWrap: "wrap" }}>
+            <button type="button" class="quiet sm" onClick={() => addCustomField("mcp.scopes", false)}>
               + mcp.scopes
             </button>
-            <button type="button" class="f-btn f-btn-sm" onClick={() => addCustomField("mcp.rotation_days", false)}>
+            <button type="button" class="quiet sm" onClick={() => addCustomField("mcp.rotation_days", false)}>
               + mcp.rotation_days
             </button>
-            <button type="button" class="f-btn f-btn-sm" onClick={() => addCustomField("recovery_codes", true)}>
+            <button type="button" class="quiet sm" onClick={() => addCustomField("recovery_codes", true)}>
               + recovery_codes
             </button>
-            <button type="button" class="f-btn f-btn-sm" onClick={() => addCustomField("", false)}>
+            <button type="button" class="quiet sm" onClick={() => addCustomField("", false)}>
               + Field
             </button>
           </div>
         </div>
 
-        {customFields.length === 0 && (
-          <div class="form-hint">No custom fields configured.</div>
-        )}
+        {customFields.length === 0 && <p class="form-hint">No custom fields configured.</p>}
 
         {customFields.map((cf, idx) => (
           <div key={cf.id} class="custom-field-row">
             <input
-              class="f-input mono"
+              class="mono"
               placeholder="Field key"
               value={cf.key}
               onInput={(e) => {
@@ -509,7 +494,7 @@ export function EntryEditor({
               }}
             />
             <input
-              class="f-input mono"
+              class="mono"
               placeholder="Value"
               value={cf.value}
               onInput={(e) => {
@@ -519,16 +504,7 @@ export function EntryEditor({
                 );
               }}
             />
-            <label
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "4px",
-                fontSize: "12px",
-                whiteSpace: "nowrap",
-              }}
-              title="Encrypt value in KDBX protected stream"
-            >
+            <label style={{ display: "inline-flex", alignItems: "center", gap: "4px", fontSize: "12px" }}>
               <input
                 type="checkbox"
                 checked={cf.protected}
@@ -543,34 +519,29 @@ export function EntryEditor({
             </label>
             <button
               type="button"
-              class="f-btn f-btn-sm f-btn-subtle"
+              class="iconbtn"
+              aria-label="Remove field"
               onClick={() => setCustomFields((prev) => prev.filter((_, i) => i !== idx))}
-              title="Remove field"
             >
               ✕
             </button>
           </div>
         ))}
-      </div>
+      </section>
 
-      {/* Markdown Notes */}
-      <div class="f-card">
-        <div class="f-card-header" style={{ marginBottom: "8px" }}>
-          <div>
-            <h3 class="f-card-title">Notes (Markdown)</h3>
-            <span class="form-hint">
-              Use <code>## Summary</code>, <code>## Rotation &amp; Recovery</code>, and <code>## Agent Notes</code> sections.
-            </span>
-          </div>
+      <section class="section">
+        <div class="section-head">
+          <h3>Notes</h3>
+          <span class="form-hint">Markdown sections (## Summary, ## Rotation &amp; Recovery)</span>
         </div>
         <textarea
-          class="f-textarea mono"
+          class="mono"
           rows={7}
           value={notes}
           onInput={(e) => setNotes((e.target as HTMLTextAreaElement).value)}
-          placeholder="## Summary&#10;Context, usage notes, and non-secret operational guidance…"
+          placeholder="## Summary&#10;Context, usage notes, and operational guidance…"
         />
-      </div>
+      </section>
     </form>
   );
 }

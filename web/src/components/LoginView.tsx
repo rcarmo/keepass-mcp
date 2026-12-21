@@ -1,6 +1,6 @@
 import { useState } from "preact/hooks";
 import { api, type VaultOverview } from "../api";
-import { FluentVaultIcon } from "./Icons";
+import { FluentAlertIcon } from "./Icons";
 
 interface LoginViewProps {
   onSuccess: (overview: VaultOverview) => void;
@@ -15,7 +15,7 @@ export function LoginView({ onSuccess }: LoginViewProps) {
   const handleSubmit = async (e: Event) => {
     e.preventDefault();
     if (!token.trim()) {
-      setError("Enter the MCP Bearer token to unlock the vault.");
+      setError("Enter the MCP bearer token to unlock the vault.");
       return;
     }
     setBusy(true);
@@ -25,73 +25,56 @@ export function LoginView({ onSuccess }: LoginViewProps) {
       setToken("");
       onSuccess(res.overview);
     } catch (err: any) {
-      setError(err?.message || "Invalid Bearer token — unable to unlock .kdbx database.");
+      setError(err?.message || "Invalid bearer token — unable to unlock .kdbx database.");
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <div class="login-shell">
-      <form class="login-card" onSubmit={handleSubmit}>
-        <div class="login-header">
-          <div class="login-logo" aria-hidden="true">
-            <FluentVaultIcon size={22} />
-          </div>
-          <div>
-            <h1 class="login-title">KeePass Vault</h1>
-            <div style={{ fontSize: "12px", color: "var(--colorNeutralForeground3)" }}>
-              MCP Credential &amp; Key Server
-            </div>
-          </div>
-        </div>
-
-        <p class="login-subtitle">
-          Sign in with your MCP Bearer token to unlock and inspect the KeePass <code>.kdbx</code> database.
+    <div id="auth">
+      <form onSubmit={handleSubmit}>
+        <h1>KeePass Vault</h1>
+        <p class="muted">
+          Enter the MCP bearer token to unlock the KeePass <code>.kdbx</code> database.
         </p>
 
         {error && (
-          <div class="alert-box alert-danger" style={{ marginBottom: "14px" }}>
-            {error}
+          <div class="notice bad" role="alert">
+            <FluentAlertIcon size={16} />
+            <span class="notice-body">{error}</span>
           </div>
         )}
 
-        <div class="form-field">
-          <label for="bearer-token-input">Bearer Token (Master Key)</label>
-          <div style={{ display: "flex", gap: "6px" }}>
-            <input
-              id="bearer-token-input"
-              class="f-input mono"
-              type={(reveal ? "text" : "password") as any}
-              value={token}
-              onInput={(e) => setToken((e.target as HTMLInputElement).value)}
-              placeholder="Enter MCP bearer token…"
-              autocomplete="current-password"
-              autofocus
-            />
-            <button
-              type="button"
-              class="f-btn"
-              onClick={() => setReveal((v) => !v)}
-              title={reveal ? "Hide token" : "Show token"}
-            >
-              {reveal ? "Hide" : "Show"}
-            </button>
-          </div>
+        <label class="sr" for="bearer-token-input">
+          Bearer token
+        </label>
+        <div class="auth-input-row">
+          <input
+            id="bearer-token-input"
+            class="mono"
+            type={(reveal ? "text" : "password") as any}
+            value={token}
+            onInput={(e) => setToken((e.target as HTMLInputElement).value)}
+            placeholder="Bearer token"
+            autocomplete="current-password"
+            spellcheck={false}
+            autofocus
+            required
+          />
+          <button
+            type="button"
+            class="quiet"
+            onClick={() => setReveal((v) => !v)}
+            title={reveal ? "Hide token" : "Show token"}
+          >
+            {reveal ? "Hide" : "Show"}
+          </button>
         </div>
 
-        <button
-          type="submit"
-          class="f-btn f-btn-primary"
-          style={{ width: "100%", marginTop: "8px", minHeight: "36px" }}
-          disabled={busy}
-        >
-          {busy ? "Unlocking KDBX…" : "Unlock Vault"}
+        <button type="submit" class="primary" disabled={busy || !token.trim()}>
+          {busy ? "Unlocking…" : "Unlock vault"}
         </button>
-
-        <div class="form-hint" style={{ marginTop: "16px", textAlign: "center" }}>
-          Protected by HttpOnly session cookie · Secrets stay encrypted at rest in KDBX
-        </div>
       </form>
     </div>
   );

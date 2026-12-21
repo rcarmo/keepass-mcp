@@ -1,6 +1,7 @@
 import { useMemo, useState } from "preact/hooks";
 import { encode } from "uqr";
 import { copyToClipboard } from "../api";
+import { FluentAlertIcon } from "./Icons";
 
 export interface OtpQrCodeProps {
   /** Full otpauth://totp/... URI or raw Base32 secret */
@@ -39,15 +40,15 @@ export function normalizeOtpAuthUri(raw: string, issuer?: string, account?: stri
 }
 
 /**
- * Small self-contained Preact QR Code component for enrolling or inspecting TOTP tokens.
- * Renders a crisp vector SVG QR matrix inside a high-contrast quiet-zone frame
+ * Self-contained Preact QR Code component for enrolling or inspecting TOTP tokens.
+ * Renders a crisp vector SVG QR matrix inside a high-contrast white quiet-zone pad
  * so mobile authenticator cameras scan reliably in both light and dark OS themes.
  */
 export function OtpQrCode({
   uriOrSecret,
   issuer,
   account,
-  size = 176,
+  size = 164,
   onCopy,
 }: OtpQrCodeProps) {
   const [showRawUri, setShowRawUri] = useState(false);
@@ -79,8 +80,11 @@ export function OtpQrCode({
 
   if (!normalizedUri || !qrSvgData) {
     return (
-      <div class="alert-box alert-warning">
-        Enter a valid Base32 secret (A–Z, 2–7) or <code>otpauth://totp/...</code> URI to render a QR code.
+      <div class="notice" role="status">
+        <FluentAlertIcon size={16} />
+        <span class="notice-body">
+          Enter a valid Base32 secret (A–Z, 2–7) or <code>otpauth://totp/…</code> URI to render a QR code.
+        </span>
       </div>
     );
   }
@@ -92,7 +96,7 @@ export function OtpQrCode({
 
   return (
     <div class="otp-qr-panel">
-      <div class="otp-qr-pad" title="Scan with your Authenticator app">
+      <div class="otp-qr-pad" title="Scan with your authenticator app">
         <svg
           width={size}
           height={size}
@@ -108,27 +112,23 @@ export function OtpQrCode({
 
       <div class="otp-qr-meta">
         <div>
-          <div style={{ fontWeight: 600, fontSize: "13.5px" }}>
-            {issuer ? `${issuer}` : "Authenticator Token"}
+          <div style={{ fontWeight: 600 }}>
+            {issuer ? `${issuer}` : "Authenticator token"}
           </div>
-          {account && (
-            <div class="mono" style={{ color: "var(--colorNeutralForeground3)", fontSize: "12px" }}>
-              {account}
-            </div>
-          )}
+          {account && <div class="mono muted">{account}</div>}
         </div>
 
-        <div class="form-hint">
-          Scan this QR code with any TOTP app (Ente Auth, Aegis, 1Password, Raivo, Google/Microsoft Authenticator) to enroll 2FA.
-        </div>
+        <p class="form-hint">
+          Scan with any TOTP app (Ente Auth, Aegis, 1Password, Raivo, Google or Microsoft Authenticator) to enroll 2FA.
+        </p>
 
-        <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
-          <button type="button" class="f-btn f-btn-sm" onClick={copyUri}>
+        <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
+          <button type="button" class="quiet sm" onClick={copyUri}>
             Copy otpauth:// URI
           </button>
           <button
             type="button"
-            class="f-btn f-btn-sm f-btn-subtle"
+            class="sm"
             onClick={() => setShowRawUri((v) => !v)}
           >
             {showRawUri ? "Hide URI" : "Inspect URI"}
@@ -136,12 +136,9 @@ export function OtpQrCode({
         </div>
 
         {showRawUri && (
-          <div
-            class="field-value-box mono"
-            style={{ fontSize: "11.5px", wordBreak: "break-all", userSelect: "all" }}
-          >
+          <pre class="notes-block" style={{ fontSize: "12px", userSelect: "all" }}>
             {normalizedUri}
-          </div>
+          </pre>
         )}
       </div>
     </div>
